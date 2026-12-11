@@ -307,6 +307,11 @@ void DashioTCP::setPort(uint16_t _tcpPort) {
 }
 
 void DashioTCP::begin() {
+#ifdef ESP32
+    // Called on every Wi-Fi connect. After a Wi-Fi drop the old listening socket no longer accepts connections,
+    // and begin() does nothing while the server thinks it's listening, so close it and listen again
+    wifiServer.end();
+#endif
     wifiServer.begin(tcpPort);
 }
 
@@ -351,6 +356,9 @@ void DashioTCP::sendMessage(const String& message) {
 void DashioTCP::setupmDNSservice(const String& id) {
     char charBuf[id.length() + 1];
     id.toCharArray(charBuf, id.length() + 1);
+#ifdef ESP32
+    MDNS.end(); // Called on every Wi-Fi connect: start mDNS afresh, as MDNS.begin() fails while it's already running
+#endif
     if (!MDNS.begin(charBuf)) {
         if (printMessages) {
             Serial.println(F("Error starting mDNS"));
