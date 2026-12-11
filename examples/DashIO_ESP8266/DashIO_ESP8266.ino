@@ -276,6 +276,7 @@ void setup() {
     mqtt_con.enableOnOffline = false;
     mqtt_con.dataQoS = 1;
     mqtt_con.controlQoS = 1;
+    mqtt_con.setTLSBufferSizes(4096, 512); // Smaller TLS buffers free about 12 KB of RAM, for TCP and MQTT together
     wifi.attachConnection(&mqtt_con);
     
     wifi.begin(dashProvision.wifiSSID, dashProvision.wifiPassword);

@@ -445,6 +445,20 @@ void onStatusCallback(StatusCode statusCode) {
 
 <p>Register the status callback in <code>setup()</code> with <code>dashDevice.setStatusCallback(&amp;onStatusCallback);</code>. The ESP8266 forgets the time when it resets, so the clock is requested each time the MQTT connection is made.</p>
 
+<h3 id="toc_mqtt_tls_buffers">Saving RAM with Smaller TLS Buffers</h3>
+
+<p>The MQTT connection to the <strong>dash</strong> server uses TLS, and by default its buffers take about 17 KB of the ESP8266's RAM: 16 KB to receive and 512 bytes to send. That leaves little room for anything else. A device that also has TCP connections, or sends large layouts or tables, can run out of memory and restart. The serial output then shows <code>Unhandled C++ exception: OOM</code>.</p>
+
+<p><code>setTLSBufferSizes(int recvBytes, int xmitBytes)</code> (ESP8266 only, from version 1.4.1) makes the buffers smaller. Call it in <code>setup()</code>, before the WiFi connects:</p>
+
+<div><pre><code class="language-none">mqtt_con.setTLSBufferSizes(4096, 512); // Smaller TLS buffers free about 12 KB of RAM</code></pre></div>
+
+<p>Things to know:</p>
+
+- Each size can be from 512 to 16384 bytes. 4096 to receive and 512 to send (the default) work well with the <strong>dash</strong> server, and take about 5 KB.
+- The device asks the server to send TLS records no bigger than the receive buffer. The <strong>dash</strong> server does this. A server that ignores the request can send bigger records, and the connection then fails, so leave the buffers at their defaults for other MQTT brokers.
+- On a test board with MQTT and TCP connections, this raised the free RAM from about 6 KB to about 16 KB and stopped the restarts.
+
 <h3 id="toc_mqtt_sleep">Deep Sleep and Faster MQTT Connections</h3>
 
 <p>A battery-powered device that wakes from deep sleep, sends its readings and goes back to sleep spends much of each wake on the TLS handshake with the <strong>dash</strong> server, often several seconds. The server supports TLS session resumption: if the device saves the TLS session before it sleeps and offers it on the next connection, most of the handshake is skipped. Deep sleep clears RAM, so the session is kept in the ESP8266's RTC memory, which survives deep sleep.</p>
@@ -498,6 +512,8 @@ void goToSleep() {
 <h2 id="toc_10">Combining TCP and MQTT</h2>
 
 <p>The ESP8266 is capable of operating with both TCP and MQTT connections. It&#39;s relativelty easy to combine to code for both connections in one ESP8266 IoT device where each connection calls a common processIncomingMessage callback.</p>
+
+<p>TCP and MQTT together need more RAM, so use smaller TLS buffers for the MQTT connection (see <a href="#toc_mqtt_tls_buffers">Saving RAM with Smaller TLS Buffers</a>).</p>
 
 When combining connections, it is useful to create a generic ```sendMessage``` function to reply to an incoming message for a specific connection type. This prevents sending unnecessary reply messages to all connections:
 
