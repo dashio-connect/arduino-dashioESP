@@ -32,13 +32,14 @@ The **Dash** app is free and available for both Apple and Android devices. Use i
 
 ## Release Notes
 
-### 1.4.1 (11 November 2026)
+### 1.4.1 (11 December 2026)
 
 - Store and Forward devices send their layout to the **dash** server when it asks for it. Layouts must fit in one MQTT message (about 1890 characters). Requires **Dashio** 1.2.6 or later.
 - Fix MQTT messages being dropped when send batching is on, so large layouts arrive complete.
 - *DashioMQTT::end()* now publishes all waiting messages before disconnecting, so a device that sends its readings and then sleeps doesn't lose them.
 - ESP8266: TLS session resumption for faster connections after deep sleep. See *setTLSSession()* and *closeForSleep()* in the ESP8266 guide.
 - ESP8266: *DashioMQTT::setTLSBufferSizes()* shrinks the TLS buffers to free about 12 KB of RAM. Needs a server that supports smaller TLS records, as the **dash** server does.
+- ESP32: fix the TCP server refusing connections after a WiFi dropout, until the device was restarted. The TCP server and mDNS now restart each time WiFi reconnects, so the Dash app can reconnect over TCP and find the device again.
 
 ### 1.4.0 (1 November 2026)
 
