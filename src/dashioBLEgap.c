@@ -1,3 +1,12 @@
+/*
+ * Ported from esp-idf-dashio: dashioBLEgap.c @ 56d5fd2
+ * Changes: copied from dashesp before esp-idf-dashio existed, so it differs from 56d5fd2 both ways. Arduino-only:
+ * the ESP32/target guards, esp32-hal-alloc-ble-mem.h, DASH_BLE_ADV_INTERVAL, DASH_LOG instead of MODLOG_DFLT,
+ * connection parameter logging, passkey bonding (BLE_GAP_EVENT_ENC_CHANGE, PASSKEY_ACTION, ble_secure(),
+ * ble_start_security()) and nvs_flash_init() before NimBLE. Not yet carried across: session security (S1, the
+ * sec / secResetPending fields; Phase 2) and bleNotifyValue() returning whether it sent.
+ * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
+ */
 #if defined(ARDUINO_ARCH_ESP32)
 
 #include "sdkconfig.h"

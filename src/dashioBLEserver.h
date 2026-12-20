@@ -1,3 +1,9 @@
+/*
+ * Ported from esp-idf-dashio: include/dashioBLEserver.h @ 56d5fd2
+ * Changes: copied from dashesp before esp-idf-dashio existed; the ESP32/target guards, dash_log.h instead of
+ * modlog, the standard includes moved to the .c.
+ * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
+ */
 #if defined(ARDUINO_ARCH_ESP32)
 
 #ifndef dashBLEsever_H

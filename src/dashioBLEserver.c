@@ -1,3 +1,10 @@
+/*
+ * Ported from esp-idf-dashio: dashioBLEserver.c @ 56d5fd2
+ * Changes: copied from dashesp before esp-idf-dashio existed. Arduino-only: the ESP32/target guards, DASH_LOG
+ * instead of MODLOG_DFLT, commented-out code removed. Not yet carried across: the wait for free mbufs before a
+ * notification (without it NimBLE can assert and reboot when incoming writes fill the pool).
+ * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
+ */
 #if defined(ARDUINO_ARCH_ESP32)
 
 #include "sdkconfig.h"
