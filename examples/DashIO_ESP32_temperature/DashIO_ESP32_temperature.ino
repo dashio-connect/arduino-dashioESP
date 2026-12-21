@@ -9,6 +9,7 @@
  * Connect with BLE first, then use provision to update the WiFi and MQTT connections.
  * Uses the serial monitor to show what is going on (115200 baud).
  * Requires the dash MQTT server for continuous temperature storage and push notifications.
+ * Original ESP32: too big for the default partition scheme. Choose one with more room for the app in Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
  */
 
 #include "DashioESP.h" // Dash ESP core library
