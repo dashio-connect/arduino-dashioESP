@@ -41,6 +41,11 @@ void DashioProvision::load(DeviceData *defaultDeviceData, void (*_onProvisionCal
     load();
 }
 
+// A password is never printed: **** if one is set, else nothing
+static void printPassword(const char *password) {
+    Serial.println((password[0] != '\0') ? F("****") : F(""));
+}
+
 void DashioProvision::processMessage(MessageData *messageData) {
     switch (messageData->control) {
     case deviceName:
@@ -61,7 +66,7 @@ void DashioProvision::processMessage(MessageData *messageData) {
         Serial.print(F("Updated WIFI SSID: "));
         Serial.println(wifiSSID);
         Serial.print(F("Updated WIFI Password: "));
-        Serial.println(wifiPassword);
+        printPassword(wifiPassword);
         if (onProvisionCallback != NULL) {
             onProvisionCallback(messageData->connectionType, dashioDevice->getWifiUpdateAckMessage(), true);
         }
@@ -73,7 +78,7 @@ void DashioProvision::processMessage(MessageData *messageData) {
         Serial.print(F("Updated Dash username: "));
         Serial.println(dashUserName);
         Serial.print(F("Updated Dash Password: "));
-        Serial.println(dashPassword);
+        printPassword(dashPassword);
         if (onProvisionCallback != NULL) {
             onProvisionCallback(messageData->connectionType, dashioDevice->getDashioUpdateAckMessage(), true);
         }
@@ -157,11 +162,11 @@ void DashioProvision::load() {
     Serial.print(F("WiFi SSID: "));
     Serial.println(wifiSSID);
     Serial.print(F("WiFi password: "));
-    Serial.println(wifiPassword);
+    printPassword(wifiPassword);
     Serial.print(F("Dash userame: "));
     Serial.println(dashUserName);
     Serial.print(F("Dash password: "));
-    Serial.println(dashPassword);
+    printPassword(dashPassword);
     Serial.print(F("TCP port: "));
     Serial.println(deviceDataRead.tcpPort);
 }
