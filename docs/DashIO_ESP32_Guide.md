@@ -41,7 +41,7 @@ You will need to add the **DashioESP** library into your project.  It is include
 
 <p>Your WiFi and Dash settings are kept when you change to either of these: they are stored in the same place in flash (NVS). Check how much room a scheme leaves for files if your sketch stores any (Minimal SPIFFS leaves 128 KB).</p>
 
-<p>The ESP32-S3 builds the examples with the default scheme, though close to its limit, so a larger sketch on the S3 may need a bigger app partition too.</p>
+<p>The ESP32-S3 builds the examples with the default scheme, though close to its limit: <strong>DashIO_ESP32</strong> uses about 97% of it. Adding much to a sketch on the S3 needs a bigger app partition too, for example Minimal SPIFFS.</p>
 
 
 <h3 id="toc_5">PlatformIO</h3>

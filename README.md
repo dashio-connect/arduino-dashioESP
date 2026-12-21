@@ -43,7 +43,7 @@ Requires **Dashio** 1.3.0 or later.
 - Passwords are no longer printed: provisioning prints \*\*\*\* for the WiFi and Dash passwords, and *printMessages* shows \*\*\*\* in the app's setup messages.
 - ESP32-S3, C3 and C6: fix BLE messages longer than two BLE packets (such as large layouts) being sent wrong.
 - ESP32-S3, C3 and C6: a BLE notification now waits for free BLE buffers, instead of NimBLE crashing and restarting the ESP32 when many messages arrive at once.
-- The ESP32 guide explains the partition scheme: on an original ESP32, C3 or C6 the larger examples need a scheme with more room for the app, for example Minimal SPIFFS.
+- The ESP32 guide explains the partition scheme: on an original ESP32, C3 or C6 the larger examples need a scheme with more room for the app, for example Minimal SPIFFS. On the S3 they fit the default scheme, but DashIO_ESP32 uses about 97% of it.
 
 ### 1.4.1 (11 December 2026)
 

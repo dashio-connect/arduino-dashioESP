@@ -163,7 +163,7 @@ void DashioProvision::load() {
     Serial.println(wifiSSID);
     Serial.print(F("WiFi password: "));
     printPassword(wifiPassword);
-    Serial.print(F("Dash userame: "));
+    Serial.print(F("Dash username: "));
     Serial.println(dashUserName);
     Serial.print(F("Dash password: "));
     printPassword(dashPassword);
