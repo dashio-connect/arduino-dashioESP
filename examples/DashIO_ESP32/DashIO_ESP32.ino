@@ -92,7 +92,6 @@ const char *DIAL_ID = "DL01";
 const char *COL_ID = "IDC01";
 const char *AV_ID = "AV01";
 
-const char* ntpServer = "pool.ntp.org";
 bool oneSecond = false; // Set by hardware timer every second.
 int count = 0;
 String messageToSend = ((char *)0);
@@ -101,7 +100,7 @@ int sawNum = 0;
     
 String getUTCtime() {
   struct tm dt; // dateTime
-  if(!getLocalTime(&dt)){
+  if(!getLocalTime(&dt, 0)){ // 0: don't wait. The clock is set once MQTT connects
     Serial.println(F("Failed to obtain time"));
     return "";
   }
@@ -190,14 +189,6 @@ void processButton(MessageData *messageData) {
     }
 }
 
-void onStatusCallback(StatusCode statusCode) {
-    if (statusCode == wifiConnected) {
-        configTime(0, 0, ntpServer); // utcOffset = 0 and daylightSavingsOffset = 0, so time is UTC
-        Serial.print(F("NTP UTC Time: "));
-        Serial.println(getUTCtime());
-    }
-}
-
 void processIncomingMessage(MessageData *messageData) {
     switch (messageData->control) {
     case status:
@@ -234,6 +225,10 @@ void processIncomingMessage(MessageData *messageData) {
         }
         break;
     case timeGraph:
+        break;
+    case dashClock: // The clock has just been set from the dash server (enableServerClock)
+        Serial.print(F("Dash server UTC time: "));
+        Serial.println(getUTCtime());
         break;
     case colorPicker:
         break;
@@ -285,8 +280,6 @@ void setup() {
     Serial.print(F("Device ID: "));
     Serial.println(dashDevice.deviceID);
 
-    dashDevice.setStatusCallback(&onStatusCallback);
-
     ble_con.setCallback(&processIncomingMessage);
     ble_con.begin(); // 6 Digid PassKey for BLE
 
@@ -294,6 +287,7 @@ void setup() {
     mqtt_con.setCallback(&processIncomingMessage);
     mqtt_con.addDashStore(timeGraph, TGRAPH_ID);
     mqtt_con.addDashStore(eventLog, LOG_ID);
+    mqtt_con.enableServerClock(); // Set the clock (UTC) from the dash server each time MQTT connects
     
     wifi.attachConnection(&mqtt_con);
 

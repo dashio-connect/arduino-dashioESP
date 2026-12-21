@@ -564,7 +564,7 @@ wifi.begin(WIFI_SSID, WIFI_PASSWORD);
 
 <h3 id="toc_mqtt_clock">Setting the Clock from the Dash Server</h3>
 
-<p>Event Logs and Time Graphs need accurate UTC time stamps. As well as using NTP (see the <strong>DashIO_ESP32</strong> example), a device with an MQTT connection can get the time from the <strong>dash</strong> server.</p>
+<p>Event Logs and Time Graphs need accurate UTC time stamps. A device with an MQTT connection can get the time from the <strong>dash</strong> server, as the <strong>DashIO_ESP32</strong> example does. A device without one can use NTP instead: call <code>configTime(0, 0, "pool.ntp.org");</code> once WiFi is connected.</p>
 
 <p><strong>New in 1.5.0.</strong> Call <code>enableServerClock()</code> in <code>setup()</code>, before <code>wifi.begin()</code>:</p>
 

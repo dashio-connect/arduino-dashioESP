@@ -37,7 +37,7 @@ The **Dash** app is free and available for both Apple and Android devices. Use i
 Requires **Dashio** 1.3.0 or later.
 
 - New, ESP32: *DashioMQTT::enableCertCheck()* checks the MQTT server's certificate (ISRG Root X1, Let's Encrypt), so your Dash login only goes to the real **dash** server. Off unless the sketch calls it; about 2 KB of flash when it does. See *Checking the Server's Certificate* in the ESP32 guide.
-- New, ESP32: *DashioMQTT::enableServerClock()* sets the clock (UTC) from the **dash** server each time the MQTT connection is made, instead of the clock code the guide used to show. The clock message still reaches the sketch as *dashClock*. Off unless the sketch calls it. See *Setting the Clock from the Dash Server* in the ESP32 guide.
+- New, ESP32: *DashioMQTT::enableServerClock()* sets the clock (UTC) from the **dash** server each time the MQTT connection is made, instead of the clock code the guide used to show. The clock message still reaches the sketch as *dashClock*. Off unless the sketch calls it. See *Setting the Clock from the Dash Server* in the ESP32 guide. The DashIO_ESP32 example now uses it instead of NTP.
 - ESP32: without *enableCertCheck()*, a warning is printed once after start that the server's certificate isn't checked. *dashDevice.setSecurityWarnings(false)* turns it off.
 - Passwords are no longer printed: provisioning prints \*\*\*\* for the WiFi and Dash passwords, and *printMessages* shows \*\*\*\* in the app's setup messages.
 - ESP32-S3, C3 and C6: fix BLE messages longer than two BLE packets (such as large layouts) being sent wrong.
