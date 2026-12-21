@@ -47,7 +47,7 @@ DashProvision dashProvision(&dashDevice);
 
 // dash comms connections
     DashWiFi wifi;
-    DashTCP  tcp_con(&dashDevice, true);
+    DashTCP  tcp_con(&dashDevice, true, 5650, 2); // Port 5650, 2 TCP clients: e.g. the Dash app on a phone and on a computer
     DashMQTT mqtt_con(&dashDevice, true, true);
     DashBLE  ble_con(&dashDevice, true);
 

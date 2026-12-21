@@ -325,7 +325,9 @@ By default, TCP port 5650 is used and only one TCP client can connect at a time.
 DashTCP    tcp_con(&dashDevice, true, 5650, 3);
 ```
 
-The third attribute specifies the port (5650 in this example) and the fourth is the number of BLE clients allowed (3 in this case). Increasing the number of BLE clients affects memory usage and the maximum value will depend on the capabilities of the processor you are using and how much memory your code uses.
+The third attribute specifies the port (5650 in this example) and the fourth is the number of TCP clients allowed (3 in this case). Increasing the number of TCP clients affects memory usage and the maximum value will depend on the capabilities of the processor you are using and how much memory your code uses.
+
+Each Dash app that connects over TCP takes one client, including one on another phone or the Dash app on a computer. When every client is taken, a new connection is refused, so that app can't connect over TCP. With message printing on, the serial monitor shows *TCP connection refused: no free client slot*. The **DashIO_ESP32** example allows 2 TCP clients.
 
 <p>In the <code>setup()</code> function we call the device setup with <code>dashDevice.setup(wifi.macAddress(), "Joe Name");</code> The two parameters describe the device to the <strong>Dash</strong> app to allow it uniquely identify each device. The wifi object supplies the <em>mac</em> to the device, to be used as a unique <em>device_ID</em>.</p>
 

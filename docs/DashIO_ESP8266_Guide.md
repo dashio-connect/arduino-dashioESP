@@ -96,6 +96,8 @@ DashTCP    tcp_con(&dashDevice, true, 5650, 5);
 
 The third attribute specifies the port (5650 in this example) and the fourth is the number of TCP clients allowed (5 in this case). Increasing the number of TCP clients affects memory usage and the maximum value will depend on the capabilities of the processor you are using and how much memory your code uses.
 
+Each Dash app that connects over TCP takes one client, including one on another phone or the Dash app on a computer. When every client is taken, a new connection is refused, so that app can't connect over TCP. With message printing on, the serial monitor shows *TCP connection refused: no free client slot*.
+
 In the <code>setup()</code> function we call the device setup with <code>dashDevice.setup(wifi.macAddress(), "Jim Name");</code>. The two parameters describe the device to the <strong>Dash</strong> app to allow it uniquely identify each device. The wifi object supplies the <em>mac</em> address to the device, to be used as a unique <em>device_ID</em>.
 
 <p>We then attach the TCP connection to the <code>wifi</code> with <code>wifi.attachConnection(&tcp_con);</code>. This enables the <code>wifi</code> object to manage the TCP connection from here on in.</p>

@@ -456,12 +456,25 @@ bool DashioTCP::checkTCP(int index) {
 void DashioTCP::run() {
     WiFiClient newClient = wifiServer.accept();
     if (newClient) {
+        bool placed = false;
         for (int i = 0; i < maxTCPclients; ++i) {
             if (!tcpClients[i].client) {
                 newClient.setTimeout(2000);
                 tcpClients[i].client = newClient;
+                placed = true;
                 break;
             }
+        }
+        if (!placed) {
+            // Every slot is held (e.g. by the Dash app on another phone or computer), so refuse it. Say why, or the app
+            // just can't connect over TCP. Not the client's address: remoteIP() costs about 600 bytes of flash in every
+            // WiFi sketch, as DashioWiFi::run() links this in
+            if (printMessages) {
+                Serial.print(F("TCP connection refused: no free client slot (maxTCPclients "));
+                Serial.print(maxTCPclients);
+                Serial.println(F(")"));
+            }
+            newClient.stop();
         }
     }
 
