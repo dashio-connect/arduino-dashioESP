@@ -1690,10 +1690,15 @@ void DashioBLE::sendMessage(BLEclientHolder *connection, const String& message, 
             String subStr((char *)0);
             subStr.reserve(maxMessageLength);
 
+            // A piece that can't be sent (no NimBLE buffers) ends the message there: cut short rather than with a hole
+            // in it. The next message's leading tab restarts the receiver's parser (as esp-idf-dashio does)
             int start = 0;
             for (unsigned int i = 0; i < numFullStrings; i++) {
-                subStr = message.substring(start, maxMessageLength);
-                bleNotifyValue(connection->connectionHandle, subStr.c_str(), subStr.length());
+                subStr = message.substring(start, start + maxMessageLength); // substring() takes the end, not a length
+                if (!bleNotifyValue(connection->connectionHandle, subStr.c_str(), subStr.length())) {
+                    start = messageLength;
+                    break;
+                }
                 start += maxMessageLength;
             }
             if (start < messageLength) {

@@ -35,13 +35,13 @@ You will need to add the **DashioESP** library into your project.  It is include
 
 <h3 id="toc_partition">Partition Scheme</h3>
 
-<p>A sketch with BLE, WiFi and MQTT is large: more than the 1.25 MB that the default partition scheme leaves for the sketch on an original ESP32. The Arduino IDE then stops with <strong>Sketch too big</strong>. The <strong>DashIO_ESP32</strong>, <strong>DashIO_ESP32_Toggle_LED</strong> and <strong>DashIO_ESP32_temperature</strong> examples, and <strong>DashioCommsKnobDial</strong> in the <strong>DashioCommsESP</strong> library, all need more.</p>
+<p>A sketch with BLE, WiFi and MQTT is large: more than the 1.25 MB that the default partition scheme leaves for the sketch on an original ESP32, ESP32-C3 or ESP32-C6. The Arduino IDE then stops with <strong>Sketch too big</strong>. The <strong>DashIO_ESP32</strong>, <strong>DashIO_ESP32_Toggle_LED</strong> and <strong>DashIO_ESP32_temperature</strong> examples, and <strong>DashioCommsKnobDial</strong> in the <strong>DashioCommsESP</strong> library, all need more.</p>
 
 <p>Choose a partition scheme with more room for the app in <strong>Tools &gt; Partition Scheme</strong>. For example, <strong>Minimal SPIFFS</strong> gives the sketch about 1.9 MB and keeps over-the-air (OTA) firmware updates, while <strong>Huge APP</strong> gives 3 MB but no OTA updates.</p>
 
 <p>Your WiFi and Dash settings are kept when you change to either of these: they are stored in the same place in flash (NVS). Check how much room a scheme leaves for files if your sketch stores any (Minimal SPIFFS leaves 128 KB).</p>
 
-<p>The ESP32-S3 and other newer ESP32s build the examples with the default scheme, though close to its limit, so a larger sketch on those boards may need a bigger app partition too.</p>
+<p>The ESP32-S3 builds the examples with the default scheme, though close to its limit, so a larger sketch on the S3 may need a bigger app partition too.</p>
 
 
 <h3 id="toc_5">PlatformIO</h3>
@@ -69,7 +69,7 @@ lib_ldf_mode = deep
 monitor_speed = 115200
 ```
 
-For an original ESP32, also choose a partition scheme with more room for the app, for example ```board_build.partitions = min_spiffs.csv``` (see Partition Scheme above).
+For an original ESP32, C3 or C6, also choose a partition scheme with more room for the app, for example ```board_build.partitions = min_spiffs.csv``` (see Partition Scheme above).
 
 
 <h2 id="toc_6">Guide</h2>

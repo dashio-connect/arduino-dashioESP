@@ -4,7 +4,7 @@
  * the ESP32/target guards, esp32-hal-alloc-ble-mem.h, DASH_BLE_ADV_INTERVAL, DASH_LOG instead of MODLOG_DFLT,
  * connection parameter logging, passkey bonding (BLE_GAP_EVENT_ENC_CHANGE, PASSKEY_ACTION, ble_secure(),
  * ble_start_security()) and nvs_flash_init() before NimBLE. Not yet carried across: session security (S1, the
- * sec / secResetPending fields; Phase 2) and bleNotifyValue() returning whether it sent.
+ * sec / secResetPending fields; Phase 2).
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
 #if defined(ARDUINO_ARCH_ESP32)
@@ -404,7 +404,7 @@ static int ble_gap_event(struct ble_gap_event *event, void *arg) {
     return 0;
 }
 
-void bleNotifyValue(uint16_t conn_handle, const char *message, uint16_t length) {
+bool bleNotifyValue(uint16_t conn_handle, const char *message, uint16_t length) {
     xEventGroupWaitBits(ble_event_group, EVENT_NOTIFY_DONE_BIT, pdTRUE, pdFALSE, 100 / portTICK_PERIOD_MS);
     xEventGroupClearBits(ble_event_group, EVENT_NOTIFY_DONE_BIT); // Need this in case it times out (i.e. on timeout the bit is NOT cleared).
 
@@ -420,6 +420,7 @@ void bleNotifyValue(uint16_t conn_handle, const char *message, uint16_t length) 
         }
         DASH_LOGI(tag, "%s\n", message);
     }
+    return (rc == 0);
 }
     
 static void ble_on_reset(int reason) {

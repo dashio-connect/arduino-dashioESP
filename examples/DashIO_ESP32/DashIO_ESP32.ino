@@ -1,4 +1,4 @@
-// Original ESP32: too big for the default partition scheme. Choose one with more room for the app in Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
+// Original ESP32, C3 and C6: too big for the default partition scheme. Choose one with more room for the app in Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
 
 #include "DashioESP.h"
 #include "DashioProvisionESP.h"

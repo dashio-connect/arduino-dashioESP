@@ -2,7 +2,7 @@
  * Ported from esp-idf-dashio: include/dashioBLEgap.h @ 56d5fd2
  * Changes: copied from dashesp before esp-idf-dashio existed. Arduino-only: the ESP32/target guards, dash_log.h,
  * nvs_flash.h, the passkey bonding states and functions, ble_advertise() made public. Not yet carried across:
- * session security (dashioSecurityC.h, the sec fields; Phase 2) and bleNotifyValue() returning bool.
+ * session security (dashioSecurityC.h, the sec fields; Phase 2).
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
 #if defined(ARDUINO_ARCH_ESP32)
@@ -61,7 +61,7 @@ void ble_start_security(uint16_t connHandle);
 struct BLEclientHolder *getConnection(uint16_t conn_handle);
 void ble_stop();
 void ble_advertise();
-void bleNotifyValue(uint16_t conn_handle, const char *message, uint16_t length);
+bool bleNotifyValue(uint16_t conn_handle, const char *message, uint16_t length); // True when sent
 
 #ifdef __cplusplus
 }

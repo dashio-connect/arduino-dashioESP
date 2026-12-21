@@ -1,8 +1,7 @@
 /*
  * Ported from esp-idf-dashio: dashioBLEserver.c @ 56d5fd2
  * Changes: copied from dashesp before esp-idf-dashio existed. Arduino-only: the ESP32/target guards, DASH_LOG
- * instead of MODLOG_DFLT, commented-out code removed. Not yet carried across: the wait for free mbufs before a
- * notification (without it NimBLE can assert and reboot when incoming writes fill the pool).
+ * instead of MODLOG_DFLT, commented-out code removed.
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
 #if defined(ARDUINO_ARCH_ESP32)
@@ -14,6 +13,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "dashioBLEserver.h"
 
 static const char *tag = "Dash_BLE_SRV";
@@ -53,9 +54,22 @@ static const struct ble_gatt_svc_def dash_server_services[] = {
     },
 };
 
+// A notification waits for free mbufs: incoming writes can fill the pool, and NimBLE then asserts (a reboot)
+#define NOTIFY_MIN_FREE_MBUFS 6    // A 253-byte notification needs about 3
+#define NOTIFY_MBUF_WAIT_MS 500
+
 int dash_server_send_message(uint16_t conn_handle, const char *message, int length) {
-    struct os_mbuf *om;
-    om = ble_hs_mbuf_from_flat(message, length);
+    for (int waitedMs = 0; os_msys_num_free() < NOTIFY_MIN_FREE_MBUFS; waitedMs += 10) {
+        if (waitedMs >= NOTIFY_MBUF_WAIT_MS) {
+            DASH_LOGW(tag, "Notify dropped: %d mbufs free", os_msys_num_free());
+            return BLE_HS_ENOMEM;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    struct os_mbuf *om = ble_hs_mbuf_from_flat(message, length);
+    if (om == NULL) {
+        return BLE_HS_ENOMEM;
+    }
     return ble_gatts_notify_custom(conn_handle, dash_svr_chr_val_handle, om);
 }
 

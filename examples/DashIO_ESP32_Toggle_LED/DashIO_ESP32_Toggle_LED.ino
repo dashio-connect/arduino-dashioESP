@@ -5,7 +5,7 @@
  * Button press on dash app toggles LED and increments counter.
  * Counter value displayed in a TextBox.
  * Uses the serial monitor to show what is going on (115200 baud).
- * Original ESP32: too big for the default partition scheme. Choose one with more room for the app in Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
+ * Original ESP32, C3 and C6: too big for the default partition scheme. Choose one with more room for the app in Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
  */
 
 #include "DashioESP.h"
