@@ -500,6 +500,7 @@ void setup() {
     Serial.begin(115200);
 
     dashDevice.setup(wifi.macAddress(), "Joe Name"); // unique deviceID, and device name
+    mqtt_con.enableCertCheck(); // Check the dash server's certificate (see below)
     mqtt_con.setup(MQTT_USER, MQTT_PASSWORD);
     mqtt_con.setCallback(&processIncomingMessage);
     wifi.attachConnection(&mqtt_con);
@@ -520,6 +521,27 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 <p>For MQTT connections operating through the <strong>dash</strong> MQTT broker, a service is available for sending alarms (push notifications) to your mobile device. These are handy for sending messages or alarms to the user when they are not currently using the <strong>Dash</strong> app. To send an alarm, simply call the <code>sendMessage</code> method with two attrbutes; the first being any message String and the second having <strong>alarm_topic</strong> specified.</p>
 
 <div><pre><code class="language-none">mqtt_con.sendMessage("message", alarm_topic);</code></pre></div>
+
+<h3 id="toc_mqtt_cert">Checking the Server's Certificate</h3>
+
+<p><strong>New in 1.5.0.</strong> The MQTT connection is encrypted (TLS), but unless you ask, the IoT device doesn't check that it's talking to the real <strong>dash</strong> server. Call <code>enableCertCheck()</code> in <code>setup()</code>, before <code>wifi.begin()</code>, and your Dash username and password only go to the real server:</p>
+
+<div><pre><code class="language-none">mqtt_con.enableCertCheck();
+</code></pre></div>
+
+<p>Things to know:</p>
+
+- The server's certificate is checked against ISRG Root X1 (Let's Encrypt), which is built into the library. It adds about 2 KB of flash, and only to sketches that call <code>enableCertCheck()</code>.
+- It works before the clock is set: the certificate's dates aren't checked.
+- If you point <code>mqttHost</code> at your own MQTT broker, its certificate must also come from Let's Encrypt, or the connection fails. Leave <code>enableCertCheck()</code> out for other brokers.
+- ESP32 only. The ESP8266 connects as before.
+
+<p>Without <code>enableCertCheck()</code>, the IoT device connects as in earlier versions, and prints this warning in the serial monitor once after it starts:</p>
+
+<div><pre><code class="language-none">DashIO: the MQTT server's certificate isn't checked. Call mqtt.enableCertCheck() to check it (see the guide)
+</code></pre></div>
+
+<p>If your sketch runs without the check on purpose (for example, with a test broker), turn the warning off in <code>setup()</code> with <code>dashDevice.setSecurityWarnings(false);</code></p>
 
 <h3 id="toc_mqtt_buffer">MQTT Incoming Message Buffer</h3>
 
@@ -542,7 +564,16 @@ wifi.begin(WIFI_SSID, WIFI_PASSWORD);
 
 <h3 id="toc_mqtt_clock">Setting the Clock from the Dash Server</h3>
 
-<p>Event Logs and Time Graphs need accurate UTC time stamps. As well as using NTP (see the <strong>DashIO_ESP32</strong> example), a device with an MQTT connection can get the time from the <strong>dash</strong> server. After the MQTT connection is made, send a clock request to the server in a status callback. The server replies with a clock message holding the Unix time (whole seconds since 1 January 1970, UTC), which arrives in the incoming message callback as <code>dashClock</code>:</p>
+<p>Event Logs and Time Graphs need accurate UTC time stamps. As well as using NTP (see the <strong>DashIO_ESP32</strong> example), a device with an MQTT connection can get the time from the <strong>dash</strong> server.</p>
+
+<p><strong>New in 1.5.0.</strong> Call <code>enableServerClock()</code> in <code>setup()</code>, before <code>wifi.begin()</code>:</p>
+
+<div><pre><code class="language-none">mqtt_con.enableServerClock();
+</code></pre></div>
+
+<p>Each time the MQTT connection is made, the library asks the <strong>dash</strong> server for the time and sets the ESP32's clock to the UTC time it sends back. The ESP32 forgets the time when it resets, so asking at each connection keeps the clock set. Once the clock is set, <code>time()</code> and <code>getLocalTime()</code> return the correct UTC time, as used by <code>getUTCtime()</code> in the <strong>DashIO_ESP32</strong> example. The clock message still arrives in your incoming message callback as <code>dashClock</code>, in case your sketch wants to know when the clock was set.</p>
+
+<p>Before 1.5.0, or to handle the clock yourself, leave out <code>enableServerClock()</code>. Send a clock request to the server in a status callback once the MQTT connection is made. The server replies with a clock message holding the Unix time (whole seconds since 1 January 1970, UTC), which arrives in the incoming message callback as <code>dashClock</code>:</p>
 
 <div><pre><code class="language-none">#include &lt;sys/time.h&gt;
 
@@ -571,7 +602,7 @@ void onStatusCallback(StatusCode statusCode) {
 }
 </code></pre></div>
 
-<p>Register the status callback in <code>setup()</code> with <code>dashDevice.setStatusCallback(&amp;onStatusCallback);</code>. Once the clock is set, <code>time()</code> and <code>getLocalTime()</code> return the correct UTC time, as used by <code>getUTCtime()</code> in the <strong>DashIO_ESP32</strong> example. The ESP32 forgets the time when it resets, so the clock is requested each time the MQTT connection is made.</p>
+<p>Register the status callback in <code>setup()</code> with <code>dashDevice.setStatusCallback(&amp;onStatusCallback);</code>.</p>
 
 <p><strong>Always initialise the <code>struct timeval</code>.</strong> The microseconds field <code>tv_usec</code> is added to the clock without any checking, so an uninitialised structure can leave the clock wrong by many minutes.</p>
 

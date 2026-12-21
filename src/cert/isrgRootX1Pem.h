@@ -10,7 +10,7 @@
  *   Subject:     C=US, O=Internet Security Research Group, CN=ISRG Root X1
  *   Valid until: 2035-06-04
  *   SHA-256:     96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C5:A7:CF:E8:A3:C0:AA:E1:1A:8F:FC:EE:05:C0:BD:DF:08:C6
- * Used only by DashioMQTT::enableServerCheck(): a sketch that doesn't call it doesn't carry it.
+ * Used only by DashioMQTT::enableCertCheck(): a sketch that doesn't call it doesn't carry it.
  */
 #pragma once
 

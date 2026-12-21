@@ -135,7 +135,7 @@ private:
     static MessageData data;
     WiFiClientSecure wifiClient;
 #ifdef ESP32
-    bool serverCheck = false;  // enableServerCheck() was called: wifiClient has the CA, so begin() leaves it alone
+    bool certCheck = false;  // enableCertCheck() was called: wifiClient has the CA, so begin() leaves it alone
     // Set by enableServerClock(): asks for the time at each login (message nullptr) and sets the clock from CLK
     void (*serverClock)(DashioMQTT *mqtt, MessageData *message) = nullptr;
     static void handleServerClock(DashioMQTT *mqtt, MessageData *message);
@@ -222,7 +222,7 @@ public:
     // server isn't checked, as before 1.5.0, and a warning says so. A private broker must have a Let's Encrypt
     // certificate too. Adds about 2 KB of flash, only to sketches that call it. Certificate dates aren't checked (the
     // core's mbedTLS is built without them), so it works before the clock is set.
-    void enableServerCheck();
+    void enableCertCheck();
     // New in 1.5.0. Sets the ESP32's clock (UTC) from the Dash server at each MQTT login: the library sends the clock
     // request (CLK) and sets the clock from the reply with settimeofday(), so time() and getLocalTime() give the time
     // for Event Logs and Time Graphs. The reply still reaches the incoming message callback as dashClock. Call in

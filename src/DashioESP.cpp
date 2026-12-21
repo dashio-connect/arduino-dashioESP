@@ -749,11 +749,11 @@ void DashioMQTT::setCallback(void (*processIncomingMessage)(MessageData *message
 }
     
 #ifdef ESP32
-void DashioMQTT::enableServerCheck() {
+void DashioMQTT::enableCertCheck() {
     // Here, not in begin(), so a sketch that doesn't call this doesn't link setCACert() or the certificate.
     // The client keeps it across connections; it also clears an earlier setInsecure()
     wifiClient.setCACert(ISRG_ROOT_X1_PEM);
-    serverCheck = true;
+    certCheck = true;
 }
 
 void DashioMQTT::enableServerClock() {
@@ -808,7 +808,7 @@ void DashioMQTT::doBegin() {
         data.setBufferSize(incomingBufferSize); // If the allocation fails the previous buffer stays in use
     }
 #ifdef ESP32
-    if (wifiSetInsecure && !serverCheck) {
+    if (wifiSetInsecure && !certCheck) {
 #else
     if (wifiSetInsecure) {
 #endif
@@ -818,7 +818,7 @@ void DashioMQTT::doBegin() {
         if (!warned && DashioDevice::securityWarnings) {
             warned = true;
             // Straight to Serial, whatever the log level, so it's seen (F8)
-            Serial.println(F("DashIO: the MQTT server's certificate isn't checked. Call mqtt.enableServerCheck() to check it (see the guide)"));
+            Serial.println(F("DashIO: the MQTT server's certificate isn't checked. Call mqtt.enableCertCheck() to check it (see the guide)"));
         }
 #endif
     }
