@@ -134,6 +134,9 @@ private:
     bool reboot = true;
     static MessageData data;
     WiFiClientSecure wifiClient;
+#ifdef ESP32
+    bool serverCheck = false;  // enableServerCheck() was called: wifiClient has the CA, so begin() leaves it alone
+#endif
     MQTTClient mqttClient;
     unsigned long lastSentMessageTime;
     String mqttSendBuffer = ((char *)0);
@@ -210,6 +213,14 @@ public:
     void setCallback(void (*processIncomingMessage)(MessageData *messageData));
     void begin();
     void end();
+#ifdef ESP32
+    // New in 1.5.0. Checks the MQTT server's certificate against ISRG Root X1 (Let's Encrypt), which the Dash server's
+    // chains to, so your Dash login only goes to the real server. Call in setup(), before WiFi connects. Without it the
+    // server isn't checked, as before 1.5.0, and a warning says so. A private broker must have a Let's Encrypt
+    // certificate too. Adds about 2 KB of flash, only to sketches that call it. Certificate dates aren't checked (the
+    // core's mbedTLS is built without them), so it works before the clock is set.
+    void enableServerCheck();
+#endif
 #ifdef ESP8266
     // TLS session resumption across deep sleep. Set before WiFi connects; the session must stay in memory (global or static).
     // The next connection offers the saved session, which skips most of the TLS handshake if the server still has it.
