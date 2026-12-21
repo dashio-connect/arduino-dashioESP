@@ -26,7 +26,9 @@
 
 #include "DashioESP.h"
 #ifdef ESP32
+    #include <sys/time.h>
     #include "cert/isrgRootX1Pem.h"
+    #define DASH_MIN_VALID_TIME 1700000000 // A CLK time earlier than this (2023-11-14) isn't used, as in esp-idf-dashio
 #endif
 
 #ifdef ESP32
@@ -753,6 +755,32 @@ void DashioMQTT::enableServerCheck() {
     wifiClient.setCACert(ISRG_ROOT_X1_PEM);
     serverCheck = true;
 }
+
+void DashioMQTT::enableServerClock() {
+    serverClock = &handleServerClock; // The only reference to it, so a sketch that doesn't call this doesn't carry it
+}
+
+// With no message: asks the Dash server for the time (it replies with CLK). With a CLK message,
+// "\t<deviceID>\tCLK\t<reqID>\t<unix time>\n" (UTC seconds), sets the clock, as esp-idf-dashio's DashComms::setClock() does
+void DashioMQTT::handleServerClock(DashioMQTT *mqtt, MessageData *message) {
+    if (message == nullptr) {
+        mqtt->sendMessage(mqtt->dashioDevice->getClockMessage(), announce_topic);
+        return;
+    }
+    const char *timeStr = message->payloadStr.c_str();
+    char *end = nullptr;
+    long long unixTime = strtoll(timeStr, &end, 10);
+    if ((*timeStr == '\0') || (*end != '\0') || (unixTime < DASH_MIN_VALID_TIME)) {
+        if (mqtt->printMessages) {
+            Serial.print(F("Invalid CLK time: "));
+            Serial.println(message->payloadStr);
+        }
+        return;
+    }
+    struct timeval tv = {}; // tv_usec must be 0: settimeofday() adds it unchecked
+    tv.tv_sec = (time_t)unixTime;
+    settimeofday(&tv, NULL);
+}
 #endif
 
 void DashioMQTT::setup(char *_username, char *_password) {
@@ -814,6 +842,11 @@ void DashioMQTT::onConnected() {
         sendMessage(dashioDevice->getOnlineMessage());
     }
     sendMessage(dashioDevice->getWhoMessage(), announce_topic); // Update announce topic with new name
+#ifdef ESP32
+    if (serverClock != nullptr) {
+        serverClock(this, nullptr); // Ask for the time: the clock isn't battery backed
+    }
+#endif
     
     if (dashStore != nullptr) {
         for (int i=0; i<dashStoreSize; i++) { // Announce control for data store on dash server
@@ -1070,6 +1103,16 @@ void DashioMQTT::handleMessage(MessageData *message) {
                 }
             }
             break;
+#ifdef ESP32
+        case dashClock:
+            if (serverClock != nullptr) {
+                serverClock(this, message);
+            }
+            if (processMQTTmessageCallback != nullptr) { // As before, so a sketch's own clock code still runs
+                processMQTTmessageCallback(message);
+            }
+            break;
+#endif
         default:
             if (processMQTTmessageCallback != nullptr) {
                 processMQTTmessageCallback(message);
