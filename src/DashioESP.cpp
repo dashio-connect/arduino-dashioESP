@@ -767,10 +767,14 @@ void DashioMQTT::handleServerClock(DashioMQTT *mqtt, MessageData *message) {
         mqtt->sendMessage(mqtt->dashioDevice->getClockMessage(), announce_topic);
         return;
     }
-    const char *timeStr = message->payloadStr.c_str();
-    char *end = nullptr;
-    long long unixTime = strtoll(timeStr, &end, 10);
-    if ((*timeStr == '\0') || (*end != '\0') || (unixTime < DASH_MIN_VALID_TIME)) {
+    long long unixTime = 0;
+    bool valid = (message->payloadStr.length() > 0);
+    if (valid) {
+        char *end = nullptr;
+        unixTime = strtoll(message->payloadStr.c_str(), &end, 10);
+        valid = (*end == '\0') && (unixTime >= DASH_MIN_VALID_TIME);
+    }
+    if (!valid) {
         if (mqtt->printMessages) {
             Serial.print(F("Invalid CLK time: "));
             Serial.println(message->payloadStr);
@@ -807,11 +811,11 @@ void DashioMQTT::doBegin() {
         MQTT_LOCK;
         data.setBufferSize(incomingBufferSize); // If the allocation fails the previous buffer stays in use
     }
+    bool insecure = wifiSetInsecure;
 #ifdef ESP32
-    if (wifiSetInsecure && !certCheck) {
-#else
-    if (wifiSetInsecure) {
+    insecure = insecure && !certCheck; // enableCertCheck() wins: wifiClient already has the CA
 #endif
+    if (insecure) {
         wifiClient.setInsecure();
 #ifdef ESP32
         static bool warned = false; // Once per start: begin() runs on every WiFi connect
@@ -1354,7 +1358,6 @@ public:
         std::string bleStr = pCharacteristic->getValue();
         if (bleStr.length() > 0) {
             String bleMessage = String(bleStr.c_str());
-            ESP_LOGI(DTAG, "Message: %s", bleStr.c_str());//???
             std::lock_guard<std::mutex> lck(local_DashioBLE->mtx);
             local_DashioBLE->data.processMessage(bleMessage, connInfo.getConnHandle()); /// The message components are stored within the connection where the messageReceived flag is set
             local_DashioBLE->data.checkBuffer(); /// Forces the message to be processed. If only a half message, then it gets it underway and the handle is managed correctly
@@ -1833,9 +1836,6 @@ void DashioBLE::setCallback(void (*processIncomingMessage)(MessageData *messageD
 void DashioBLE::messageReceivedCallback(uint16_t conn_handle, char *message, uint16_t length) {
     if (length > 0) {
         String bleMessage = String(message, length);
-        if (printMessages) {
-            ESP_LOGI(DTAG, "Message: %s", bleMessage.c_str());//???
-        }
         std::lock_guard<std::mutex> lck(mtx);
         data.processMessage(bleMessage, conn_handle); /// The message components are stored within the connection where the messageReceived flag is set
         data.checkBuffer(); /// Forces the message to be processed. If only a half message, then it gets it underway and the handle is managed correctly
