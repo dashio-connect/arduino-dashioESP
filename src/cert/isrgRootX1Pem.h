@@ -1,5 +1,5 @@
 /*
- * Ported from esp-idf-dashio: include/isrgRootX1.h @ 56d5fd2
+ * Ported from esp-idf-dashio: priv_include/isrgRootX1.h @ 586aa0c
  * Changes: PEM instead of DER (the ESP32 core's WiFiClientSecure::setCACert() takes PEM only), and the
  * name ISRG_ROOT_X1_PEM. Converted with: openssl x509 -inform der -in isrg.der
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.

@@ -1,5 +1,5 @@
 /*
- * Ported from esp-idf-dashio: include/dashioBLEgap.h @ 56d5fd2
+ * Ported from esp-idf-dashio: priv_include/dashioBLEgap.h @ 586aa0c
  * Changes: copied from dashesp before esp-idf-dashio existed. Arduino-only: the ESP32/target guards, dash_log.h,
  * nvs_flash.h, the passkey bonding states and functions, ble_advertise() made public. Not yet carried across:
  * session security (dashioSecurityC.h, the sec fields; Phase 2).
