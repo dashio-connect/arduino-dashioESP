@@ -29,9 +29,9 @@ FLAGS="-std=gnu++17 -g -fsanitize=address,undefined -Wall -Wextra -Werror -Wno-m
 
 echo "== sec"
 # The session security reaches its crypto only through dashio_sec_crypto.hpp: no file in Dashio's sec/ may call or
-# include mbedTLS (as esp-idf-dashio's sec/host_test/run.sh checks), so another library supplies its own crypto file
-if grep -lE 'mbedtls[_/]|MBEDTLS_' $DASHIO/sec/*; then
-	echo "FAILED: mbedTLS used in Dashio's sec/ (files above)"
+# include mbedTLS or std::mutex (as esp-idf-dashio's sec/host_test/run.sh checks), so another library supplies its own crypto file
+if grep -lE 'mbedtls[_/]|MBEDTLS_|std::mutex|<mutex>' $DASHIO/sec/*; then
+	echo "FAILED: mbedTLS or std::mutex used in Dashio's sec/ (files above)"
 	exit 1
 fi
 c++ $FLAGS ${SEC_TEST_FLAGS:--DSEC_TEST_QUIET} -Isec -I$DASHIO -I$DASHIO/sec -I"$MBEDTLS/include" \

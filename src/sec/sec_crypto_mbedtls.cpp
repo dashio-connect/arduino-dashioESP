@@ -1,6 +1,6 @@
 /*
- * Ported from esp-idf-dashio: sec/sec_crypto_mbedtls.cpp @ 586aa0c
- * Changes: wrapped in #ifndef ARDUINO_ARCH_ESP8266 (the ESP8266 build compiles every file in src/); includes "sec/dashio_sec_crypto.hpp", which is in the shared Dashio library with the rest of sec/; otherwise none.
+ * Ported from esp-idf-dashio: sec/sec_crypto_mbedtls.cpp @ 82359cb
+ * Changes: wrapped in #ifndef ARDUINO_ARCH_ESP8266 (the ESP8266 build compiles every file in src/); includes "sec/dashio_sec_crypto.hpp" and "sec/dashio_sec_lock.hpp", which are in the shared Dashio library with the rest of sec/; otherwise none.
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
 #ifndef ARDUINO_ARCH_ESP8266
@@ -8,13 +8,14 @@
 /*
  * sec_crypto_mbedtls.cpp
  *
- * dashio_sec_crypto.hpp on mbedTLS: the only file in sec/ that calls it. A platform without mbedTLS replaces this
- * file and keeps the rest of sec/.
+ * dashio_sec_crypto.hpp on mbedTLS, the only file in sec/ that calls it, and dashio_sec_lock.hpp's locks on
+ * std::mutex. A platform without mbedTLS replaces this file and keeps the rest of sec/.
  */
 
 #define MBEDTLS_ALLOW_PRIVATE_ACCESS // The curve's generator, for the fixed key of the test vectors
 
 #include "sec/dashio_sec_crypto.hpp" // in the shared Dashio library
+#include "sec/dashio_sec_lock.hpp"   // in the shared Dashio library
 
 #include <initializer_list> // The range for over the clamped bits: Linux GCC needs it named
 #include <mutex>
@@ -75,7 +76,22 @@ int rngCallback(void *, unsigned char *out, size_t len) {
     return dashSecRandom(out, len) ? 0 : MBEDTLS_ERR_CTR_DRBG_ENTROPY_SOURCE_FAILED;
 }
 
+// sec/'s locks, made on first use like rngMutex
+std::mutex &lockFor(DashSecLockId id) {
+    static std::mutex session;
+    static std::mutex keys;
+    return (id == DashSecLockId::session) ? session : keys;
+}
+
 } // namespace
+
+void dashSecLock(DashSecLockId id) {
+    lockFor(id).lock();
+}
+
+void dashSecUnlock(DashSecLockId id) {
+    lockFor(id).unlock();
+}
 
 bool dashSecRandom(uint8_t *out, size_t len) {
     std::lock_guard<std::mutex> lock(rngMutex());
