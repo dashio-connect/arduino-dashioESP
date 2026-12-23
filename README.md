@@ -41,6 +41,8 @@ Requires **Dashio** 1.3.0 or later.
 - ESP32: without *enableCertCheck()*, a warning is printed once after start that the server's certificate isn't checked. *dashDevice.setSecurityWarnings(false)* turns it off.
 - TCP: with message printing on, a connection refused because every TCP client is taken is now reported (*TCP connection refused: no free client slot*). Before, the Dash app just couldn't connect, for example while the Dash app on a computer held the only client. The DashIO_ESP32 example allows 2 TCP clients.
 - Passwords are no longer printed: provisioning prints \*\*\*\* for the WiFi and Dash passwords, and *printMessages* shows \*\*\*\* in the app's setup messages.
+- Provisioning: an SSID, username or password of the longest length allowed (32 characters, or 64 for a WiFi password) lost its last character when read back after a restart, so the device couldn't join the WiFi or log in; now kept whole. A field from the **Dash** app longer than that is cut to fit, where before it wrote past the end of its buffer. A device name is cut to 32 characters when set, as it's kept.
+- The software guides say the layout revision (*CONFIG_REV*) is optional: with **Dashio** 1.3.0 the **Dash** app sees a changed layout by itself.
 - ESP32-S3, C3 and C6: fix BLE messages longer than two BLE packets (such as large layouts) being sent wrong.
 - ESP32-S3, C3 and C6: a BLE notification now waits for free BLE buffers, instead of NimBLE crashing and restarting the ESP32 when many messages arrive at once.
 - The ESP32 guide explains the partition scheme: on an original ESP32, C3 or C6 the larger examples need a scheme with more room for the app, for example Minimal SPIFFS. On the S3 they fit the default scheme, but DashIO_ESP32 uses about 97% of it.

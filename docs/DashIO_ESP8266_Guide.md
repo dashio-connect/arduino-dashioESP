@@ -547,7 +547,7 @@ This is just the beginning and there is a lot more we can do. Take a look at the
 <li><strong>Select the provisioning setup</strong> that you want (see below for provisioning details) and tap the <strong>Export</strong> button. The Layout Configuration will be emailed to you.</li>
 <li><strong>Copy and paste</strong> the C64 configuration text from the email into your Arduino code, assigning it to a pointer to store the text in program memory. Your C64 configuration text will be different to that shown below.</li>
 <li><strong>Add the pointer</strong> to the C64 configuration text (configC64Str) as a second attribute to the DashDevice object.</li>
-<li><strong>Add the Layout Config Revision</strong> integer (CONFIG_REV) as a third attribute to the DashDevice object.</li>
+<li><strong>The Layout Config Revision</strong> integer (CONFIG_REV), the third attribute of the DashDevice object, is optional. The device tells the <strong>Dash</strong> app a short code made from the layout, so the app sees a changed layout by itself and you no longer need to raise CONFIG_REV when you change the layout. Sketches that pass it still work.</li>
 </ul>
 
 ```

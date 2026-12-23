@@ -41,6 +41,11 @@ void DashioProvision::load(DeviceData *defaultDeviceData, void (*_onProvisionCal
     load();
 }
 
+// Cut to the buffer (F16): a longer field from the app wrote past it, and a size one short dropped the last
+// character of a full-length one when read back
+#define COPY_FIELD(dest, str) (str).toCharArray((dest), sizeof(dest))
+static const unsigned int DEVICE_NAME_MAX = sizeof(DeviceData::deviceName) - 1;
+
 // A password is never printed: **** if one is set, else nothing
 static void printPassword(const char *password) {
     Serial.println((password[0] != '\0') ? F("****") : F(""));
@@ -51,6 +56,9 @@ void DashioProvision::processMessage(MessageData *messageData) {
     case deviceName:
         if (messageData->idStr != "") {
             dashioDevice->name = messageData->idStr;
+            if (dashioDevice->name.length() > DEVICE_NAME_MAX) { // As it's read back, so it's the same after a reset
+                dashioDevice->name.remove(DEVICE_NAME_MAX);
+            }
             save();
             Serial.print(F("Updated Device Name: "));
             Serial.println(dashioDevice->name);
@@ -60,8 +68,8 @@ void DashioProvision::processMessage(MessageData *messageData) {
         }
         break;
     case wifiSetup:
-        messageData->payloadStr.toCharArray(wifiSSID, messageData->payloadStr.length() + 1);
-        messageData->payloadStr2.toCharArray(wifiPassword, messageData->payloadStr2.length() + 1);
+        COPY_FIELD(wifiSSID, messageData->payloadStr);
+        COPY_FIELD(wifiPassword, messageData->payloadStr2);
         save();
         Serial.print(F("Updated WIFI SSID: "));
         Serial.println(wifiSSID);
@@ -72,8 +80,8 @@ void DashioProvision::processMessage(MessageData *messageData) {
         }
         break;
     case dashioSetup:
-        messageData->idStr.toCharArray(dashUserName, messageData->idStr.length() + 1);
-        messageData->payloadStr.toCharArray(dashPassword, messageData->payloadStr.length() + 1);
+        COPY_FIELD(dashUserName, messageData->idStr);
+        COPY_FIELD(dashPassword, messageData->payloadStr);
         save();
         Serial.print(F("Updated Dash username: "));
         Serial.println(dashUserName);
@@ -129,22 +137,22 @@ void DashioProvision::load() {
     preferences.begin("dashio", true);
     deviceDataRead.saved = preferences.getChar("stored", 'N');
     String str = preferences.getString("deviceName", "");
-    str.toCharArray(deviceDataRead.deviceName, 32);
+    COPY_FIELD(deviceDataRead.deviceName, str);
     if (str.length() > 0) {
         dashioDevice->name = str;
     }
 
     str = preferences.getString("wifiSSID", "");
-    str.toCharArray(deviceDataRead.wifiSSID, 32);
+    COPY_FIELD(deviceDataRead.wifiSSID, str);
     
     str = preferences.getString("wifiPassword", "");
-    str.toCharArray(deviceDataRead.wifiPassword, 63);
+    COPY_FIELD(deviceDataRead.wifiPassword, str);
     
     str = preferences.getString("dashUserName", "");
-    str.toCharArray(deviceDataRead.dashUserName, 32);
+    COPY_FIELD(deviceDataRead.dashUserName, str);
     
     str = preferences.getString("dashPassword", "");
-    str.toCharArray(deviceDataRead.dashPassword, 32);
+    COPY_FIELD(deviceDataRead.dashPassword, str);
     
     deviceDataRead.tcpPort = preferences.getInt("tcpPort", DEFAULT_TCP_PORT);
     preferences.end();
