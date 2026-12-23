@@ -35,7 +35,7 @@ You will need to add the **DashioESP** library into your project.  It is include
 
 <h3 id="toc_partition">Partition Scheme</h3>
 
-<p>A sketch with BLE, WiFi and MQTT is large: more than the 1.25 MB that the default partition scheme leaves for the sketch on an original ESP32, ESP32-C3 or ESP32-C6. The Arduino IDE then stops with <strong>Sketch too big</strong>. The <strong>DashIO_ESP32</strong>, <strong>DashIO_ESP32_Toggle_LED</strong> and <strong>DashIO_ESP32_temperature</strong> examples, and <strong>DashioCommsKnobDial</strong> in the <strong>DashioCommsESP</strong> library, all need more.</p>
+<p>A sketch with BLE, WiFi and MQTT is large: more than the 1.25 MB that the default partition scheme leaves for the sketch on an original ESP32, ESP32-C3 or ESP32-C6. The Arduino IDE then stops with <strong>Sketch too big</strong>. The <strong>DashIO_ESP32</strong>, <strong>DashIO_ESP32_Toggle_LED</strong>, <strong>DashIO_ESP32_Secure</strong> and <strong>DashIO_ESP32_temperature</strong> examples, and <strong>DashioCommsKnobDial</strong> in the <strong>DashioCommsESP</strong> library, all need more.</p>
 
 <p>Choose a partition scheme with more room for the app in <strong>Tools &gt; Partition Scheme</strong>. For example, <strong>Minimal SPIFFS</strong> gives the sketch about 1.9 MB and keeps over-the-air (OTA) firmware updates, while <strong>Huge APP</strong> gives 3 MB but no OTA updates.</p>
 
@@ -774,11 +774,12 @@ The library exposes the following structure to contain the provisioning data:
 
 ```
 struct DeviceData {
-    char deviceName[32];
-    char wifiSSID[32];
-    char wifiPassword[63];
-    char dashUserName[32];
-    char dashPassword[32];
+    char deviceName[32 + 1];
+    char wifiSSID[32 + 1];
+    char wifiPassword[64 + 1];
+    char dashUserName[32 + 1];
+    char dashPassword[32 + 1];
+    uint16_t tcpPort = DEFAULT_TCP_PORT;
     char saved;
 };
 ```
@@ -884,6 +885,27 @@ void processIncomingMessage(MessageData * messageData) {
     }
 }
 ```
+
+<h3 id="toc_prov_encrypt">Keeping the Passwords Encrypted</h3>
+
+<p><strong>New in 1.6.0.</strong> The provisioning library keeps the WiFi and Dash passwords in the ESP32's flash. Unless you ask, they're kept as plain text, so anyone who can read the flash (for example with <code>esptool</code> over USB) can read them. Call <code>enableEncryption()</code> in <code>setup()</code>, before <code>load()</code>, and they're kept encrypted:</p>
+
+<div><pre><code class="language-none">DeviceData defaultDeviceData = {DEVICE_NAME, WIFI_SSID, WIFI_PASSWORD, MQTT_USER, MQTT_PASSWORD};
+dashProvision.enableEncryption();
+dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
+</code></pre></div>
+
+<p>Things to know:</p>
+
+- The passwords are encrypted with AES-256-GCM under a random key that the library makes for each device the first time, and keeps apart from them. The device name, WiFi SSID and Dash username are kept as before.
+- Passwords that a sketch has already stored are encrypted the first time the sketch with <code>enableEncryption()</code> starts, and the plain copies removed. The serial monitor shows <code>Passwords now stored encrypted</code>.
+- Once the passwords are encrypted, a sketch built without <code>enableEncryption()</code> can't read them: it starts with no passwords, so the device can't join the WiFi or log in. Set them again from the <strong>Dash</strong> app (see above), or put <code>enableEncryption()</code> back. Nothing is lost by putting it back, unless the passwords were set again in the meantime.
+- If the stored passwords can't be decrypted (for example, the device's flash was partly erased), the serial monitor shows <code>A stored password couldn't be decrypted: provision the device again</code>, and the device starts with no passwords.
+- This stops casual reads of the flash and a copied settings area. It doesn't stop someone with the device in hand who reads the whole flash, key included: for that, turn on the ESP32's flash encryption.
+- It adds about 4.5 KB of flash and 570 bytes of RAM, and only to sketches that call <code>enableEncryption()</code>.
+- ESP32 only. The ESP8266 keeps the passwords as before.
+
+<p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
 
 <h1 id="toc_14">Jump In and Build Your Own IoT Device</h1>
 

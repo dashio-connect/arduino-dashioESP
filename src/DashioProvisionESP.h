@@ -48,6 +48,16 @@ struct DeviceData {
     char saved;
 };
 
+#ifdef ESP32
+// The passwords' storage when encryption is on: set by enableEncryption() (DashioSecretsESP.cpp), so a sketch that
+// doesn't call it carries none of it and keeps the plain storage it had. save takes Preferences open on "dashio" for
+// writing, load open read-only (it moves plain passwords over with a handle of its own).
+struct DashSecretOps {
+    void (*save)(Preferences &prefs, const char *wifiPassword, const char *dashPassword);
+    void (*load)(Preferences &prefs, DeviceData &deviceData);
+};
+#endif
+
 class DashioProvision {
 public:
     DashioDevice *dashioDevice = nullptr;
@@ -65,8 +75,18 @@ public:
     void save();
     void processMessage(MessageData *connection);
     void setTCPport(const String &portStr);
+#ifdef ESP32
+    // New in 1.6.0. Keeps the WiFi and Dash passwords encrypted (AES-256-GCM) under a random key made for this device
+    // and kept apart from them. Call in setup(), before load(). Passwords already stored are encrypted at the next
+    // load(). The device name, WiFi SSID and Dash username stay as they are. A sketch rebuilt without this call finds no
+    // passwords and needs provisioning again. It stops casual reads of the flash, not a full flash dump: see the guide.
+    void enableEncryption();
+#endif
 
 private:
+#ifdef ESP32
+    const DashSecretOps *secretOps = nullptr;
+#endif
     void (*onProvisionCallback)(ConnectionType connectionType, const String& message, bool commsChanged) = nullptr;
 
     void load();

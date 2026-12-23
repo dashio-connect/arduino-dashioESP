@@ -32,6 +32,13 @@ The **Dash** app is free and available for both Apple and Android devices. Use i
 
 ## Release Notes
 
+### 1.6.0 (unreleased)
+
+Requires **Dashio** 1.3.0 or later.
+
+- New, ESP32: *DashioProvision::enableEncryption()* keeps the WiFi and Dash passwords encrypted in flash (AES-256-GCM, under a random key made for each device). Passwords already stored are encrypted the first time the sketch starts with it. Off unless the sketch calls it; about 4.5 KB of flash and 570 bytes of RAM when it does. A sketch built without it can't read encrypted passwords, so the device must be provisioned again. See *Keeping the Passwords Encrypted* in the ESP32 guide.
+- New example *DashIO_ESP32_Secure*: BLE, TCP and MQTT with provisioning and DashIO's security features turned on.
+
 ### 1.5.0 (unreleased)
 
 Requires **Dashio** 1.3.0 or later.

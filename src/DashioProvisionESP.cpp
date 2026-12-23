@@ -125,9 +125,16 @@ void DashioProvision::save() {
     preferences.putChar("stored", 'Y');
     preferences.putString("deviceName", dashioDevice->name);
     preferences.putString("wifiSSID", String(wifiSSID));
-    preferences.putString("wifiPassword", String(wifiPassword));
     preferences.putString("dashUserName", String(dashUserName));
-    preferences.putString("dashPassword", String(dashPassword));
+#ifdef ESP32
+    if (secretOps != nullptr) {
+        secretOps->save(preferences, wifiPassword, dashPassword);
+    } else
+#endif
+    {
+        preferences.putString("wifiPassword", String(wifiPassword));
+        preferences.putString("dashPassword", String(dashPassword));
+    }
     preferences.putInt("tcpPort", tcpPort);
     preferences.end();
 }
@@ -145,14 +152,21 @@ void DashioProvision::load() {
     str = preferences.getString("wifiSSID", "");
     COPY_FIELD(deviceDataRead.wifiSSID, str);
     
-    str = preferences.getString("wifiPassword", "");
-    COPY_FIELD(deviceDataRead.wifiPassword, str);
-    
     str = preferences.getString("dashUserName", "");
     COPY_FIELD(deviceDataRead.dashUserName, str);
-    
-    str = preferences.getString("dashPassword", "");
-    COPY_FIELD(deviceDataRead.dashPassword, str);
+
+#ifdef ESP32
+    if (secretOps != nullptr) {
+        secretOps->load(preferences, deviceDataRead);
+    } else
+#endif
+    {
+        str = preferences.getString("wifiPassword", "");
+        COPY_FIELD(deviceDataRead.wifiPassword, str);
+
+        str = preferences.getString("dashPassword", "");
+        COPY_FIELD(deviceDataRead.dashPassword, str);
+    }
     
     deviceDataRead.tcpPort = preferences.getInt("tcpPort", DEFAULT_TCP_PORT);
     preferences.end();
