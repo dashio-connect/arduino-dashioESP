@@ -1,5 +1,5 @@
 /*
- * Ported from esp-idf-dashio: sec/sec_crypto_mbedtls.cpp @ 82359cb
+ * Ported from esp-idf-dashio: sec/sec_crypto_mbedtls.cpp @ 28980a1
  * Changes: wrapped in #ifndef ARDUINO_ARCH_ESP8266 (the ESP8266 build compiles every file in src/); includes "sec/dashio_sec_crypto.hpp" and "sec/dashio_sec_lock.hpp", which are in the shared Dashio library with the rest of sec/; otherwise none.
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
@@ -9,7 +9,9 @@
  * sec_crypto_mbedtls.cpp
  *
  * dashio_sec_crypto.hpp on mbedTLS, the only file in sec/ that calls it, and dashio_sec_lock.hpp's locks on
- * std::mutex. A platform without mbedTLS replaces this file and keeps the rest of sec/.
+ * std::mutex. A platform without mbedTLS replaces this file and keeps the rest of sec/. A platform with mbedTLS but
+ * no std::mutex (a libstdc++ built without threads, as on an Arduino core on Mbed OS, or DASH_SEC_LOCKS_EXTERNAL
+ * defined) uses this file unchanged and supplies dashSecLock() and dashSecUnlock() itself.
  */
 
 #define MBEDTLS_ALLOW_PRIVATE_ACCESS // The curve's generator, for the fixed key of the test vectors
@@ -18,7 +20,14 @@
 #include "sec/dashio_sec_lock.hpp"   // in the shared Dashio library
 
 #include <initializer_list> // The range for over the clamped bits: Linux GCC needs it named
+
+// libstdc++ has std::mutex only when built with threads (_GLIBCXX_HAS_GTHREADS, from <initializer_list>'s config)
+#if !defined(DASH_SEC_LOCKS_EXTERNAL) && defined(__GLIBCXX__) && !defined(_GLIBCXX_HAS_GTHREADS)
+#define DASH_SEC_LOCKS_EXTERNAL
+#endif
+#ifndef DASH_SEC_LOCKS_EXTERNAL
 #include <mutex>
+#endif
 
 #include "esp_log.h"
 #include "mbedtls/base64.h"
@@ -42,18 +51,11 @@ namespace {
 
 const char *TAG_SEC = "DashSec";
 
-// Made on first use rather than at start-up: a global with a constructor stays in every application that
-// links this file, even one that never calls it.
-std::mutex &rngMutex() {
-    static std::mutex value;
-    return value;
-}
-
 mbedtls_entropy_context entropy;
 mbedtls_ctr_drbg_context drbg;
 bool drbgSeeded = false;
 
-// Call with rngMutex held
+// Call with the rng lock held
 bool seedDrbg() {
     if (!drbgSeeded) {
         static const char personalization[] = "dash-security";
@@ -76,15 +78,25 @@ int rngCallback(void *, unsigned char *out, size_t len) {
     return dashSecRandom(out, len) ? 0 : MBEDTLS_ERR_CTR_DRBG_ENTROPY_SOURCE_FAILED;
 }
 
-// sec/'s locks, made on first use like rngMutex
+#ifndef DASH_SEC_LOCKS_EXTERNAL
+// sec/'s locks. Made on first use rather than at start-up: a global with a constructor stays in every application
+// that links this file, even one that never calls it.
 std::mutex &lockFor(DashSecLockId id) {
     static std::mutex session;
     static std::mutex keys;
-    return (id == DashSecLockId::session) ? session : keys;
+    static std::mutex rng;
+    switch (id) {
+    case DashSecLockId::session: return session;
+    case DashSecLockId::keys: return keys;
+    case DashSecLockId::rng: break;
+    }
+    return rng;
 }
+#endif
 
 } // namespace
 
+#ifndef DASH_SEC_LOCKS_EXTERNAL
 void dashSecLock(DashSecLockId id) {
     lockFor(id).lock();
 }
@@ -92,9 +104,10 @@ void dashSecLock(DashSecLockId id) {
 void dashSecUnlock(DashSecLockId id) {
     lockFor(id).unlock();
 }
+#endif
 
 bool dashSecRandom(uint8_t *out, size_t len) {
-    std::lock_guard<std::mutex> lock(rngMutex());
+    DashSecLockGuard lock(DashSecLockId::rng);
     if (!seedDrbg()) {
         return false;
     }

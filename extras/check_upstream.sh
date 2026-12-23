@@ -2,7 +2,8 @@
 # Lists the esp-idf-dashio changes not yet carried across to DashioESP. Each ported file starts with a line
 #    * Ported from esp-idf-dashio: <path> @ <commit>
 # and this prints, for each, the esp-idf-dashio commits since <commit> that touched <path>. It also looks in the shared
-# Dashio library beside DashioESP, which holds the crypto-free part of sec/.
+# Dashio library beside DashioESP, which holds the crypto-free part of sec/, and in DashioGeneric (its mbed copy of
+# sec_crypto_mbedtls.cpp).
 # With -d it also prints their diff. After carrying a change across, update the commit in the file's note.
 # Usage: extras/check_upstream.sh [-d] [path to esp-idf-dashio, default ~/Documents/esp-idf-dashio]
 DIFF=0
@@ -11,7 +12,7 @@ UP="${1:-$HOME/Documents/esp-idf-dashio}"
 cd "$(dirname "$0")/.." || exit 1
 [ -d "$UP/.git" ] || { echo "esp-idf-dashio not found at $UP"; exit 1; }
 pending=0
-for f in $(grep -rl '^ \* Ported from esp-idf-dashio:' src extras ../Dashio/src 2>/dev/null | sort); do
+for f in $(grep -rl '^ \* Ported from esp-idf-dashio:' src extras ../Dashio/src ../DashioGeneric/src 2>/dev/null | sort); do
 	line=$(grep -m1 '^ \* Ported from esp-idf-dashio:' "$f")
 	path=$(echo "$line" | sed -E 's/.*esp-idf-dashio: ([^ ]+) @ .*/\1/')
 	commit=$(echo "$line" | sed -E 's/.* @ ([0-9a-f]+).*/\1/')
