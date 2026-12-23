@@ -104,7 +104,7 @@ void DashioProvision::setTCPport(const String &portStr) {
     if (newTCPport > 1000) {
         tcpPort = newTCPport;
         save();
-        Serial.print(F("TCP port changed to"));
+        Serial.print(F("TCP port changed to "));
         Serial.println(tcpPort);
     }
 }
