@@ -289,6 +289,26 @@ ble_con.begin(654321);
 
 The mobile device will then require you to enter the passkey when it first connects with BLE to the IoT device. Secure BLE connections on the ESP32 require significant resources and may not run simultaniously with other connections. For combining connections (e.g. BLE and MQTT), you should ideally include a push button on your IoT device to enable the user to switch to the BLE connection and the passkey should then be displayed on the IoT device for the user to enter on their mobile device.
 
+<h3 id="toc_ble_sec">BLE Session Security</h3>
+
+<p><strong>New in 1.6.0.</strong> Without security, any phone in range can connect to your IoT device over BLE, and what's sent, passwords included when you provision the device, can be read by anyone listening. Session security (S1) fixes both: the <strong>Dash</strong> app and the IoT device agree a key for each connection, the app sends passwords encrypted, and only an app that passes the key exchange can use the device. Call <code>setSecurity()</code> in <code>setup()</code>, before <code>begin()</code>:</p>
+
+<div><pre><code class="language-none">ble_con.setCallback(&amp;processIncomingMessage);
+ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY);
+ble_con.begin();
+</code></pre></div>
+
+<p>Things to know:</p>
+
+- It needs a <strong>Dash</strong> app with session security. The IoT device tells the app it uses it, so nothing needs setting up in the app.
+- It replaces the passkey: with session security on, the app isn't asked for a passkey, even if <code>begin()</code> is given one. Keep the passkey only for apps without session security.
+- If you turn session security on or off for a device the <strong>Dash</strong> app already knows, delete the device in the app and add it again.
+- Messages from the IoT device to the app aren't encrypted; the app encrypts what it sends that must stay secret.
+- It adds about 11 KB of flash, and only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each BLE connection allowed.
+- ESP32 only.
+
+<p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
+
 <h3 id="toc_9">TCP Basics</h3>
 
 <p>Lets have a look at a TCP connection. For this we also need WiFi so it is slightly more complicated than BLE.</p>

@@ -7,6 +7,8 @@
  * Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
  *
  * Security turned on here (see "Security" in the guide):
+ * - BLE session security S1 (ble_con.setSecurity()): the Dash app and the device agree a key for each connection, the
+ *   app sends passwords encrypted, and only an app that passes the key exchange can use the device over BLE.
  * - The WiFi and Dash passwords are kept encrypted in flash (dashProvision.enableEncryption()). Passwords a sketch
  *   stored before are encrypted at the first start. If you later build a sketch for this board without that call, it
  *   finds no passwords: set them again from the Dash app.
@@ -140,6 +142,7 @@ void setup() {
     Serial.println(dashDevice.deviceID);
 
     ble_con.setCallback(&processIncomingMessage);
+    ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY); // S1
     ble_con.begin();
 
     mqtt_con.setup(dashProvision.dashUserName, dashProvision.dashPassword);

@@ -1403,6 +1403,10 @@ void DashioBLE::bleNotifyValue(const String& message) {
 }
 
 void DashioBLE::sendMessage(const String& message) {
+    if (secOps != nullptr) {
+        secOps->broadcast(this, message);
+        return;
+    }
     sendMessage(message, false);
 }
 
@@ -1476,6 +1480,10 @@ void DashioBLE::run() {
     }
     
     if (takeMessage()) {
+        if (secOps != nullptr) {
+            secOps->handle(this, &rxMessage, false);
+            return;
+        }
         if (printMessages) {
             Serial.println(rxMessage.getReceivedMessageForPrint(dashioDevice->getControlTypeStr(rxMessage.control)));
         }
@@ -1731,6 +1739,10 @@ void DashioBLE::sendMessage(BLEclientHolder *connection, const String& message, 
 }
 
 void DashioBLE::sendMessage(const String& message) {
+    if (secOps != nullptr) {
+        secOps->broadcast(this, message);
+        return;
+    }
     if (bleClients != NULL) {
         for (int i = 0; i < maxBLEclients; i++) {
             BLEclientHolder connectionHolder = bleClients[i];
@@ -1782,6 +1794,10 @@ void DashioBLE::run() {
     }
 
     if (takeMessage()) {
+        if (secOps != nullptr) {
+            secOps->handle(this, &rxMessage, false);
+            return;
+        }
         struct BLEclientHolder *connection = getConnection(rxMessage.connectionHandle);
         
         if (printMessages) {

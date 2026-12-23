@@ -289,6 +289,14 @@ public:
 
 #if defined(ESP32) && !defined(CONFIG_IDF_TARGET_ESP32S2)
 
+class DashioBLE;
+// Session security on BLE: set by DashioBLE::setSecurity() (DashioBLE_sec_ESP.cpp), so a sketch that doesn't call it
+// carries none of it
+struct DashBleSecOps {
+    void (*handle)(DashioBLE *ble, MessageData *message, bool fromEncrypted); // Every received message
+    void (*broadcast)(DashioBLE *ble, const String& message);                // sendMessage(): authenticated apps only
+};
+
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(USE_NIMBLE)
 enum BLEauthState {
     BLE_NOT_AUTH,
@@ -324,6 +332,15 @@ private:
     bool secureBLE = false;
     bool isConfig = false;
 
+    // Session security (setSecurity()). With it on, run() hands every message to secOps->handle, which handles WHO,
+    // CONNECT, SEC and ENC, and passes anything else on only from an app that has passed the key exchange (its
+    // BLEclientHolder marked BLE_AUTHENTICATED; a disconnect clears it). All of it is in DashioBLE_sec_ESP.cpp
+    const DashBleSecOps *secOps = nullptr;
+    static void secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypted);
+    static void secBroadcast(DashioBLE *ble, const String& message);
+    int clientIndex(uint16_t connHandle);
+    void sendTo(int index, const String& message);
+
     void initialiseClientHolders();
     static void checkConnectionTask(void * parameter);
 
@@ -356,6 +373,11 @@ public:
     void advertise();
     bool isConnected();
     void setPassKey(uint32_t _passKey);
+    // New in 1.6.0. Session security S1: the Dash app and the device agree a key for each connection (X25519, then
+    // AES-256-GCM), the app sends passwords encrypted, and only an app that passes the key exchange gets anything
+    // but WHO. Call before begin() with DASH_SEC_ENCRYPT_ONLY. Needs a Dash app with session security. Replaces the
+    // passkey: with it on, the passkey isn't asked for. Adds about 11 KB of flash, only to sketches that call it.
+    void setSecurity(DashSecurityLevel level);
 
     static bool setConnectionActive(uint16_t conn_handle);
     static void setConnectionInactive(uint16_t conn_handle);
