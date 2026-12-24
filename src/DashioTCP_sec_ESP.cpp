@@ -37,6 +37,7 @@
 
 #include "sec/dashio_security.hpp"  // in the shared Dashio library
 #include "sec/dashio_sec_arduino.h" // in the shared Dashio library
+#include "dashio_s2_esp.h"
 
 namespace {
 constexpr size_t TCP_SEC_MAX_PLAINTEXT = 16384; // The longest message encrypted whole (a layout), as DashioGeneric
@@ -47,14 +48,10 @@ DashSecurityLevel securityLevel = DASH_SEC_NONE;
 DashSecSession *sessions = nullptr; // One per client
 } // namespace
 
-void DashioTCP::setSecurity(DashSecurityLevel level) {
+void DashioTCP::setSecurityLevel(DashSecurityLevel level) {
     if ((owner != nullptr) && (owner != this)) {
         Serial.println(F("DashioTCP: only one TCP connection in a sketch can have security"));
         return;
-    }
-    if (level == DASH_SEC_ENCRYPT_AND_KEY) { // S2 comes later in Phase 2
-        Serial.println(F("DashioTCP: S2 isn't available yet, so TCP uses S1"));
-        level = DASH_SEC_ENCRYPT_ONLY;
     }
     securityLevel = level;
     if (level == DASH_SEC_NONE) {
@@ -65,9 +62,9 @@ void DashioTCP::setSecurity(DashSecurityLevel level) {
     if (sessions == nullptr) {
         sessions = new DashSecSession[maxTCPclients];
     }
-    static const DashTcpSecOps secOpsS1 = {secRun, secSend}; // Constant: no start-up code
+    static const DashTcpSecOps secOpsOn = {secRun, secSend}; // Constant: no start-up code
     MessageData::controlHook = securityControl; // SEC and ENC parsed
-    secOps = &secOpsS1;
+    secOps = &secOpsOn;
 }
 
 // Gone, or not taking data: its keys are wiped
@@ -150,7 +147,7 @@ void DashioTCP::secSend(DashioTCP *tcp, int index, const String& message) {
 void DashioTCP::secHandleMessage(int index, MessageData *message) {
     switch (message->control) {
     case who:
-        sendMessage(dashioDevice->getWhoMessage(securityLevel), index);
+        sendMessage(dashioDevice->getWhoMessage(dashReportedLevel(securityLevel)), index);
         break;
     case config:
         if (dashioDevice->configC64Str != nullptr) {
@@ -161,6 +158,7 @@ void DashioTCP::secHandleMessage(int index, MessageData *message) {
         break;
     default:
         if (processTCPmessageCallback != nullptr) {
+            dashS2CheckProvisioning(message);
             processTCPmessageCallback(message);
         }
         break;
@@ -182,9 +180,11 @@ void DashioTCP::secHandle(int index, MessageData *message) {
         break;
     case DashSecTcpAction::CONNECT: { // An authenticated client keeps its keys until the new tag
         std::string nonceB64, pubB64;
+        DashSecKeys::KeySet keys;
+        DashSecPassword password = dashConnectPassword(securityLevel, keys); // S2's current key, or the S1 key
         int ret = session.responderConnect(std::string(message->idStr.c_str()), std::string(message->payloadStr.c_str()),
-                                           (const uint8_t *)DASH_SEC_DEFAULT_KEY, DASH_SEC_DEFAULT_KEY_LEN, true,
-                                           nonceB64, pubB64);
+                                           password.password, password.len, true, nonceB64, pubB64);
+        keys.wipe();
         String reply = (ret == 0) ? device->getConnectMessage(nonceB64.c_str(), pubB64.c_str())
                                   : device->getSecurityMessage(SEC_TAG_ID, SEC_FAIL);
         if (tcp->printMessages) {
@@ -197,7 +197,7 @@ void DashioTCP::secHandle(int index, MessageData *message) {
         if (message->idStr != SEC_TAG_ID) {
             break; // SEC KEY is the Dash server's
         }
-        bool verified = session.verifyTag(std::string(message->payloadStr.c_str()));
+        bool verified = dashVerifyTag(session, securityLevel, message->payloadStr);
         String reply = device->getSecurityMessage(SEC_TAG_ID, verified ? SEC_SUCCESS : SEC_FAIL);
         tcp->secSendRaw(index, reply.c_str(), reply.length()); // Everything after this uses the new keys
         if (tcp->printMessages) {

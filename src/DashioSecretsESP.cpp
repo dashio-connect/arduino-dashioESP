@@ -2,11 +2,9 @@
  DashioSecretsESP.cpp - the WiFi and Dash passwords kept encrypted (S4), for DashioProvision on the ESP32.
  New in 1.6.0. Only linked into a sketch that calls DashioProvision::enableEncryption().
 
- Each password is an NVS blob in the "dashio" namespace: a format byte, a 12-byte random nonce, the 16-byte GCM tag and
- the ciphertext, encrypted with AES-256-GCM under the device's key, with the blob's NVS key name as additional data (so
- one blob can't be swapped for another). The device's key is 32 random bytes made on first use and kept in its own
- namespace, "dashkey". That stops casual reads and a copied "dashio" namespace, not a full flash dump: only flash
- encryption stops that.
+ Each password is an NVS blob in the "dashio" namespace ("wifiPassEnc", "dashPassEnc"), encrypted under the device's
+ key (DashioDeviceKeyESP.cpp). That stops casual reads and a copied "dashio" namespace, not a full flash dump: only
+ flash encryption stops that.
 
  MIT License
 
@@ -34,80 +32,21 @@
 #ifdef ESP32
 
 #include "DashioProvisionESP.h"
-#include "sec/dashio_sec_crypto.hpp" // in the shared Dashio library
+#include "dashio_device_key_esp.h"
 
 namespace {
 
-constexpr char KEY_NAMESPACE[] = "dashkey";
-constexpr char KEY_NAME[] = "secrets";
-constexpr uint8_t BLOB_FORMAT = 1;
-constexpr size_t NONCE_LEN = 12;
-constexpr size_t TAG_LEN = 16;
-constexpr size_t HEADER_LEN = 1 + NONCE_LEN + TAG_LEN;
 constexpr size_t MAX_SECRET_LEN = 64; // The longest password kept (WiFi)
-
-// The device's key, read from its namespace; made and stored first if there's none and create is true
-bool getDeviceKey(uint8_t key[DASH_SEC_AES256_KEY_LEN], bool create) {
-    Preferences keyPrefs;
-    if (!keyPrefs.begin(KEY_NAMESPACE, false)) {
-        return false;
-    }
-    bool ok = keyPrefs.isKey(KEY_NAME) && (keyPrefs.getBytesLength(KEY_NAME) == DASH_SEC_AES256_KEY_LEN) &&
-              (keyPrefs.getBytes(KEY_NAME, key, DASH_SEC_AES256_KEY_LEN) == DASH_SEC_AES256_KEY_LEN);
-    if (!ok && create && !keyPrefs.isKey(KEY_NAME)) { // Never replace a key that's there but unreadable
-        ok = dashSecRandom(key, DASH_SEC_AES256_KEY_LEN) &&
-             (keyPrefs.putBytes(KEY_NAME, key, DASH_SEC_AES256_KEY_LEN) == DASH_SEC_AES256_KEY_LEN);
-    }
-    keyPrefs.end();
-    if (!ok) {
-        dashSecZero(key, DASH_SEC_AES256_KEY_LEN);
-    }
-    return ok;
-}
 
 bool saveSecret(Preferences &prefs, const char *name, const char *value) {
     size_t len = strlen(value);
-    if (len > MAX_SECRET_LEN) {
-        return false;
-    }
-    uint8_t key[DASH_SEC_AES256_KEY_LEN];
-    if (!getDeviceKey(key, true)) {
-        return false;
-    }
-    uint8_t blob[HEADER_LEN + MAX_SECRET_LEN];
-    blob[0] = BLOB_FORMAT;
-    uint8_t *nonce = blob + 1;
-    uint8_t *tag = nonce + NONCE_LEN;
-    uint8_t *cipher = tag + TAG_LEN;
-    bool ok = dashSecRandom(nonce, NONCE_LEN) &&
-              (dashSecAesGcmEncrypt(key, nonce, NONCE_LEN, (const uint8_t *)name, strlen(name), (const uint8_t *)value,
-                                    len, cipher, tag, TAG_LEN) == 0) &&
-              (prefs.putBytes(name, blob, HEADER_LEN + len) == HEADER_LEN + len);
-    dashSecZero(key, sizeof(key));
-    return ok;
+    return (len <= MAX_SECRET_LEN) && dashSealedSave(prefs, name, (const uint8_t *)value, len);
 }
 
 bool loadSecret(Preferences &prefs, const char *name, char *value, size_t size) {
-    value[0] = '\0';
-    size_t blobLen = prefs.isKey(name) ? prefs.getBytesLength(name) : 0;
-    if ((blobLen < HEADER_LEN) || (blobLen > HEADER_LEN + MAX_SECRET_LEN) || (blobLen - HEADER_LEN >= size)) {
-        return false;
-    }
-    uint8_t blob[HEADER_LEN + MAX_SECRET_LEN];
-    uint8_t key[DASH_SEC_AES256_KEY_LEN];
-    if ((prefs.getBytes(name, blob, blobLen) != blobLen) || (blob[0] != BLOB_FORMAT) || !getDeviceKey(key, false)) {
-        return false;
-    }
-    size_t len = blobLen - HEADER_LEN;
-    const uint8_t *nonce = blob + 1;
-    const uint8_t *tag = nonce + NONCE_LEN;
-    bool ok = dashSecAesGcmDecrypt(key, nonce, NONCE_LEN, (const uint8_t *)name, strlen(name), tag, TAG_LEN,
-                                   tag + TAG_LEN, len, (uint8_t *)value) == 0;
-    dashSecZero(key, sizeof(key));
-    value[ok ? len : 0] = '\0';
-    if (!ok) {
-        dashSecZero(value, size);
-    }
+    size_t len = 0;
+    bool ok = dashSealedLoad(prefs, name, (uint8_t *)value, size - 1, len); // Room for the terminator
+    value[len] = '\0';
     return ok;
 }
 

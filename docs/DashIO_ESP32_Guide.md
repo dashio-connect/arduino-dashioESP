@@ -305,6 +305,7 @@ ble_con.begin();
 - If you turn session security on or off for a device the <strong>Dash</strong> app already knows, delete the device in the app and add it again.
 - Messages from the IoT device to the app aren't encrypted; the app encrypts what it sends that must stay secret.
 - It adds about 11 KB of flash, and only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each BLE connection allowed.
+- With <code>DASH_SEC_ENCRYPT_AND_KEY</code> the key exchange uses a key made for this device instead of the built-in one, so only apps on the owner's Dash account can connect: see <a href="#toc_s2">Per-Device Keys (S2)</a>.
 - ESP32 only.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
@@ -439,6 +440,7 @@ wifi.attachConnection(&amp;tcp_con);
 - Each TCP client has its own keys, so <code>maxTCPclients</code> clients can be connected at once, as before.
 - Only one <code>DashTCP</code> in a sketch can have security.
 - It adds about 14.5 KB of flash, or about 6.5 KB with BLE session security also on (they share their code), only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each TCP client allowed.
+- With <code>DASH_SEC_ENCRYPT_AND_KEY</code> the key exchange uses a key made for this device: see <a href="#toc_s2">Per-Device Keys (S2)</a>.
 - ESP32 only. The ESP8266's TCP works as before.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
@@ -647,6 +649,33 @@ void onStatusCallback(StatusCode statusCode) {
 <p>Register the status callback in <code>setup()</code> with <code>dashDevice.setStatusCallback(&amp;onStatusCallback);</code>.</p>
 
 <p><strong>Always initialise the <code>struct timeval</code>.</strong> The microseconds field <code>tv_usec</code> is added to the clock without any checking, so an uninitialised structure can leave the clock wrong by many minutes.</p>
+
+<h3 id="toc_s2">Per-Device Keys (S2)</h3>
+
+<p><strong>New in 1.6.0.</strong> BLE and TCP session security (S1) use a key built into every <strong>Dash</strong> app, so any copy of the app can pass the key exchange. With S2, the IoT device makes a key of its own and gives it to the <strong>Dash</strong> server, which passes it only to apps signed in to the device's Dash account (or an account it's shared with). Only those apps can connect over BLE and TCP. Set BLE, TCP or both to <code>DASH_SEC_ENCRYPT_AND_KEY</code>, and connect MQTT to the <strong>Dash</strong> server:</p>
+
+<div><pre><code class="language-none">ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY);
+...
+mqtt_con.setup(dashProvision.dashUserName, dashProvision.dashPassword);
+mqtt_con.enableServerClock(); // So the key can be replaced every few days
+wifi.attachConnection(&amp;mqtt_con);
+...
+tcp_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY);
+</code></pre></div>
+
+<p>How it works: at each MQTT login, a new key (or one the server hasn't confirmed yet) goes to the <strong>Dash</strong> server, and the server sends it back once stored. From then on the IoT device is at S2, and tells the app so. Until then it stays at S1, with the built-in key. The serial monitor shows <code>S2: key sent to the Dash server</code> and <code>S2: key confirmed by the Dash server, now at S2</code> (with <code>printMessages</code> on). The key is never printed.</p>
+
+<p>Things to know:</p>
+
+- It needs MQTT to the <strong>Dash</strong> server and a <strong>Dash</strong> app with S2. The app fetches the key from the server. If the app already knows the device from before S2, delete the device in the app and add it again.
+- The keys are kept in the ESP32's flash, encrypted under the device's own random key (the same one <a href="#toc_prov_encrypt">Keeping the Passwords Encrypted</a> uses), and survive a restart: the device is at S2 straight away, and no new key is sent.
+- A new key is made every 3 days, once the clock has been set (<code>enableServerClock()</code>, or your own). An app that hasn't fetched the new key yet can still use the old one.
+- Setting another Dash account from the app (provisioning, over BLE or TCP) forgets the keys at once: back to S1, and a new key goes to the new account at its first login. A new password for the same account keeps them. An MQTT login to another account set some other way (a new default in the sketch) forgets them too.
+- To forget the keys yourself (for example on a long button press, if the owner has lost the Dash account), call <code>dashProvision.forgetS2Keys()</code>. The device is back at S1 until the server confirms a new key.
+- It adds about 6.5 KB of flash and 200 bytes of RAM to a sketch with BLE or TCP session security, and only to sketches that ask for <code>DASH_SEC_ENCRYPT_AND_KEY</code>.
+- ESP32 only, and not on the ESP32-H2 (no WiFi): there BLE stays at S1.
+
+<p>The <strong>DashIO_ESP32_Secure</strong> example uses S2 on both BLE and TCP.</p>
 
 <h3 id="toc_11">Combining BLE, TCP and MQTT</h3>
 

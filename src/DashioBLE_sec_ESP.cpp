@@ -1,5 +1,5 @@
 /*
- DashioBLE_sec_ESP.cpp - session security S1 on BLE (DashioBLE::setSecurity()), ESP32. New in 1.6.0.
+ DashioBLE_sec_ESP.cpp - session security S1 and S2 on BLE (DashioBLE::setSecurity()), ESP32. New in 1.6.0.
  Only linked into a sketch that calls setSecurity().
 
  As esp-idf-dashio's DashBLE and DashioGeneric's DashioBLE: WHO, CONNECT, SEC and ENC are always handled; anything
@@ -36,6 +36,7 @@
 
 #include "sec/dashio_security.hpp"  // in the shared Dashio library
 #include "sec/dashio_sec_arduino.h" // in the shared Dashio library
+#include "dashio_s2_esp.h"
 
 namespace {
 // DashioBLE is used once in a sketch (its client table and parser are static too), so these are kept here, linked
@@ -44,11 +45,13 @@ DashSecurityLevel securityLevel = DASH_SEC_NONE;
 DashSecSession *sessions = nullptr; // One per client
 } // namespace
 
-void DashioBLE::setSecurity(DashSecurityLevel level) {
-    if (level == DASH_SEC_ENCRYPT_AND_KEY) { // S2 comes later in Phase 2
-        Serial.println(F("DashioBLE: S2 isn't available yet, so BLE uses S1"));
+void DashioBLE::setSecurityLevel(DashSecurityLevel level) {
+#ifdef CONFIG_IDF_TARGET_ESP32H2 // S2's key comes through MQTT, and the H2 has no WiFi
+    if (level == DASH_SEC_ENCRYPT_AND_KEY) {
+        Serial.println(F("DashioBLE: S2 needs MQTT, so BLE uses S1"));
         level = DASH_SEC_ENCRYPT_ONLY;
     }
+#endif
     securityLevel = level;
     if (level == DASH_SEC_NONE) {
         secOps = nullptr;
@@ -57,9 +60,9 @@ void DashioBLE::setSecurity(DashSecurityLevel level) {
     if (sessions == nullptr) {
         sessions = new DashSecSession[maxBLEclients];
     }
-    static const DashBleSecOps secOpsS1 = {secHandle, secBroadcast}; // Constant: no start-up code
+    static const DashBleSecOps secOpsOn = {secHandle, secBroadcast}; // Constant: no start-up code
     MessageData::controlHook = securityControl; // SEC and ENC parsed
-    secOps = &secOpsS1;
+    secOps = &secOpsOn;
 }
 
 int DashioBLE::clientIndex(uint16_t connHandle) {
@@ -130,7 +133,7 @@ void DashioBLE::secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypt
 
     switch (message->control) {
     case who:
-        ble->sendTo(index, device->getWhoMessage(securityLevel));
+        ble->sendTo(index, device->getWhoMessage(dashReportedLevel(securityLevel)));
         break;
     case connect: {
         if (fromEncrypted) {
@@ -139,9 +142,11 @@ void DashioBLE::secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypt
         // A new session each CONNECT, its keys in use at once (BLE: an ENC may come before the tag)
         authState = BLE_NOT_AUTH;
         std::string nonceB64, pubB64;
+        DashSecKeys::KeySet keys;
+        DashSecPassword password = dashConnectPassword(securityLevel, keys); // S2's current key, or the S1 key
         int ret = session.responderConnect(std::string(message->idStr.c_str()), std::string(message->payloadStr.c_str()),
-                                           (const uint8_t *)DASH_SEC_DEFAULT_KEY, DASH_SEC_DEFAULT_KEY_LEN, false,
-                                           nonceB64, pubB64);
+                                           password.password, password.len, false, nonceB64, pubB64);
+        keys.wipe();
         ble->sendTo(index, (ret == 0) ? device->getConnectMessage(nonceB64.c_str(), pubB64.c_str())
                                       : device->getSecurityMessage(SEC_TAG_ID, SEC_FAIL));
         if (printMessages) {
@@ -153,7 +158,7 @@ void DashioBLE::secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypt
         if (fromEncrypted || (message->idStr != SEC_TAG_ID)) {
             break; // SEC KEY is the Dash server's
         }
-        bool verified = session.verifyTag(std::string(message->payloadStr.c_str()));
+        bool verified = dashVerifyTag(session, securityLevel, message->payloadStr);
         authState = verified ? BLE_AUTHENTICATED : BLE_NOT_AUTH;
         ble->sendTo(index, device->getSecurityMessage(SEC_TAG_ID, verified ? SEC_SUCCESS : SEC_FAIL));
         if (printMessages) {
@@ -198,6 +203,7 @@ void DashioBLE::secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypt
         if ((message->control == config) && (device->configC64Str != nullptr)) {
             ble->sendTo(index, layoutMessage(device, message->idStr)); // Only to the app that asked
         } else if (ble->processBLEmessageCallback != nullptr) {
+            dashS2CheckProvisioning(message);
             ble->processBLEmessageCallback(message);
         }
         break;

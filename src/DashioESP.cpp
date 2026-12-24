@@ -26,6 +26,9 @@
 
 #include "DashioESP.h"
 #ifdef ESP32
+#include "dashio_s2_esp.h"
+#endif
+#ifdef ESP32
     #include <sys/time.h>
     #include "cert/isrgRootX1Pem.h"
     #define DASH_MIN_VALID_TIME 1700000000 // A CLK time earlier than this (2023-11-14) isn't used, as in esp-idf-dashio
@@ -872,6 +875,9 @@ void DashioMQTT::onConnected() {
     }
     sendMessage(dashioDevice->getWhoMessage(), announce_topic); // Update announce topic with new name
 #ifdef ESP32
+    if (dashS2 != nullptr) { // S2: a new or unconfirmed key goes to the server, which echoes it once stored
+        dashS2->login(this);
+    }
     if (serverClock != nullptr) {
         serverClock(this, nullptr); // Ask for the time: the clock isn't battery backed
     }
@@ -1108,6 +1114,11 @@ void DashioMQTT::dispatchStatus() {
 #endif
 
 void DashioMQTT::handleMessage(MessageData *message) {
+#ifdef ESP32
+    if (dashS2 != nullptr) { // S2: SEC KEY, the server's echo of the device's key, is taken and the key wiped first
+        dashS2->mqttMessage(this, message);
+    }
+#endif
     if (printMessages) {
         Serial.println(message->getReceivedMessageForPrint(dashioDevice->getControlTypeStr(message->control)));
     }
@@ -1255,6 +1266,10 @@ void DashioMQTT::setTLSBufferSizes(int recvBytes, int xmitBytes) {
     wifiClient.setBufferSizes(recvBytes, xmitBytes); // The buffers are allocated when the connection opens
 }
 #endif
+#endif
+
+#ifdef ESP32
+const DashS2Ops *dashS2 = nullptr; // S2: set by dashEnableS2() (DashioS2ESP.cpp)
 #endif
 
 // ---------------------------------------- BLE ----------------------------------------

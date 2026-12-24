@@ -81,6 +81,11 @@ public:
     // load(). The device name, WiFi SSID and Dash username stay as they are. A sketch rebuilt without this call finds no
     // passwords and needs provisioning again. It stops casual reads of the flash, not a full flash dump: see the guide.
     void enableEncryption();
+    // New in 1.6.0. Forgets S2's keys (e.g. on a long button press, if the owner has lost the Dash account): back to S1
+    // until the Dash server confirms a new key. Only for a sketch with S2 (setSecurity(DASH_SEC_ENCRYPT_AND_KEY)).
+#ifndef CONFIG_IDF_TARGET_ESP32H2
+    bool forgetS2Keys();
+#endif
 #endif
 
 private:

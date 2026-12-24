@@ -7,10 +7,14 @@
  * Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
  *
  * Security turned on here (see "Security" in the guide):
- * - BLE session security S1 (ble_con.setSecurity()): the Dash app and the device agree a key for each connection, the
+ * - BLE session security (ble_con.setSecurity()): the Dash app and the device agree a key for each connection, the
  *   app sends passwords encrypted, and only an app that passes the key exchange can use the device over BLE.
  * - TCP session security (tcp_con.setSecurity()): the same key exchange on the local network, then every message
  *   encrypted, both ways. Before it, a TCP client gets only WHO answered.
+ * - Both at S2 (DASH_SEC_ENCRYPT_AND_KEY): the key exchange uses a key made for this device and stored by the Dash
+ *   server, so only apps on the owner's Dash account (or one shared with it) can connect. Until the server has
+ *   confirmed the key, at the first MQTT login, BLE and TCP use S1 (the built-in key). For S1 only, use
+ *   DASH_SEC_ENCRYPT_ONLY. A new Dash account set from the app forgets the key, and a new one is made.
  * - The WiFi and Dash passwords are kept encrypted in flash (dashProvision.enableEncryption()). Passwords a sketch
  *   stored before are encrypted at the first start. If you later build a sketch for this board without that call, it
  *   finds no passwords: set them again from the Dash app.
@@ -144,7 +148,7 @@ void setup() {
     Serial.println(dashDevice.deviceID);
 
     ble_con.setCallback(&processIncomingMessage);
-    ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY); // S1
+    ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY); // S2: S1 until the Dash server has confirmed the device's key
     ble_con.begin();
 
     mqtt_con.setup(dashProvision.dashUserName, dashProvision.dashPassword);
@@ -155,7 +159,7 @@ void setup() {
 
     tcp_con.setCallback(&processIncomingMessage);
     tcp_con.setPort(dashProvision.tcpPort); // As set from the app (5650 by default)
-    tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY); // S1, every message encrypted after the key exchange
+    tcp_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY); // S2 as BLE; every message encrypted after the key exchange
     wifi.attachConnection(&tcp_con);
 
     wifi.begin(dashProvision.wifiSSID, dashProvision.wifiPassword);

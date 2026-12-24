@@ -78,6 +78,14 @@
 #define MQTT_KEEP_ALIVE_S 60   // Broker drops the connection after 1.5 x this with no packets, so it must outlast the longest blocking publish (up to MQTT_TIMEOUT_MS)
 #define MQTT_TIMEOUT_MS 25000  // Max wait for PUBACK/CONNACK. A timeout closes the connection, so don't set this below typical broker ack latency
 
+#ifdef ESP32
+// S2, per-device keys through the Dash server (dashio_s2_esp.h, DashioS2ESP.cpp): set by dashEnableS2() when BLE or TCP
+// is set to S2, so a sketch without S2 carries none of it
+struct DashS2Ops;
+extern const DashS2Ops *dashS2;
+void dashEnableS2();
+#endif
+
 // ---------------------------------------- TCP ----------------------------------------
 
 #ifndef CONFIG_IDF_TARGET_ESP32H2
@@ -137,9 +145,19 @@ public:
 #ifdef ESP32
     // New in 1.6.0. TCP session security (S3 on TCP): the Dash app and the device agree a key for each connection,
     // as BLE's S1 does, and every message after that is encrypted, both ways. Before it, only WHO is answered. Call
-    // before WiFi connects with DASH_SEC_ENCRYPT_ONLY. Needs a Dash app with TCP security. One DashioTCP in a sketch can
-    // have it. Adds flash only to sketches that call it.
-    void setSecurity(DashSecurityLevel level);
+    // before WiFi connects with DASH_SEC_ENCRYPT_ONLY, or DASH_SEC_ENCRYPT_AND_KEY for S2: the same, with a key for
+    // this device from the Dash server instead of the built-in one, so only apps on the owner's account (or one shared
+    // with it) can connect. S2 needs MQTT to the Dash server, and stays at S1 until the server has confirmed the
+    // device's key. Needs a Dash app with TCP security. One DashioTCP in a sketch can have it. Adds flash only to
+    // sketches that call it.
+    void setSecurity(DashSecurityLevel level) { // Inline: S2's code is linked only into a sketch that asks for S2
+        if (level == DASH_SEC_ENCRYPT_AND_KEY) {
+            dashEnableS2();
+        }
+        setSecurityLevel(level);
+    }
+private:
+    void setSecurityLevel(DashSecurityLevel level);
 #endif
 };
 
@@ -167,6 +185,10 @@ private:
     // Set by enableServerClock(): asks for the time at each login (message nullptr) and sets the clock from CLK
     void (*serverClock)(DashioMQTT *mqtt, MessageData *message) = nullptr;
     static void handleServerClock(DashioMQTT *mqtt, MessageData *message);
+    // S2 (DashioS2ESP.cpp), reached through dashS2
+    static void s2Login(DashioMQTT *mqtt);
+    static void s2Message(DashioMQTT *mqtt, MessageData *message);
+    friend void dashEnableS2();
 #endif
     MQTTClient mqttClient;
     unsigned long lastSentMessageTime;
@@ -366,6 +388,7 @@ private:
     const DashBleSecOps *secOps = nullptr;
     static void secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypted);
     static void secBroadcast(DashioBLE *ble, const String& message);
+    void setSecurityLevel(DashSecurityLevel level); // setSecurity() without S2's part
     int clientIndex(uint16_t connHandle);
     void sendTo(int index, const String& message);
 
@@ -403,9 +426,19 @@ public:
     void setPassKey(uint32_t _passKey);
     // New in 1.6.0. Session security S1: the Dash app and the device agree a key for each connection (X25519, then
     // AES-256-GCM), the app sends passwords encrypted, and only an app that passes the key exchange gets anything
-    // but WHO. Call before begin() with DASH_SEC_ENCRYPT_ONLY. Needs a Dash app with session security. Replaces the
-    // passkey: with it on, the passkey isn't asked for. Adds about 11 KB of flash, only to sketches that call it.
-    void setSecurity(DashSecurityLevel level);
+    // but WHO. Call before begin() with DASH_SEC_ENCRYPT_ONLY, or DASH_SEC_ENCRYPT_AND_KEY for S2: the same, with a
+    // key for this device from the Dash server instead of the built-in one, so only apps on the owner's account (or
+    // one shared with it) can connect. S2 needs MQTT to the Dash server, and stays at S1 until the server has
+    // confirmed the device's key. Needs a Dash app with session security. Replaces the passkey: with it on, the
+    // passkey isn't asked for. Adds about 11 KB of flash, only to sketches that call it.
+    void setSecurity(DashSecurityLevel level) { // Inline: S2's code is linked only into a sketch that asks for S2
+#ifndef CONFIG_IDF_TARGET_ESP32H2 // S2's key comes through MQTT, and the H2 has no WiFi: S1 (setSecurityLevel())
+        if (level == DASH_SEC_ENCRYPT_AND_KEY) {
+            dashEnableS2();
+        }
+#endif
+        setSecurityLevel(level);
+    }
 
     static bool setConnectionActive(uint16_t conn_handle);
     static void setConnectionInactive(uint16_t conn_handle);
