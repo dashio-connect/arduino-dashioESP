@@ -78,8 +78,10 @@ public:
 #ifdef ESP32
     // New in 1.6.0. Keeps the WiFi and Dash passwords encrypted (AES-256-GCM) under a random key made for this device
     // and kept apart from them. Call in setup(), before load(). Passwords already stored are encrypted at the next
-    // load(). The device name, WiFi SSID and Dash username stay as they are. A sketch rebuilt without this call finds no
-    // passwords and needs provisioning again. It stops casual reads of the flash, not a full flash dump: see the guide.
+    // load(), and the WiFi driver's own plain copy of the WiFi password is turned off (WiFi.persistent(false)) and
+    // erased: call it before anything starts the WiFi. The device name, WiFi SSID and Dash username stay as they are.
+    // A sketch rebuilt without this call finds no passwords and needs provisioning again. It stops casual reads of the
+    // flash, not a full flash dump: see the guide.
     void enableEncryption();
     // New in 1.6.0. Forgets S2's keys (e.g. on a long button press, if the owner has lost the Dash account): back to S1
     // until the Dash server confirms a new key. Only for a sketch with S2 (setSecurity(DASH_SEC_ENCRYPT_AND_KEY)).

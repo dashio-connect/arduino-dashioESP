@@ -4,7 +4,7 @@
 
  At each MQTT login the device sends a new or unconfirmed key (SEC KEY) on the announce topic; the server echoes it
  once stored, and it becomes the current key. Until then BLE and TCP stay at S1. A new key is made every
- DASH_S2_ROTATION_DAYS, once the clock is set (MQTT's enableServerClock()). The keys come from the shared Dashio
+ S2_ROTATION_DAYS, once the clock is set (MQTT's enableServerClock()). The keys come from the shared Dashio
  library's DashSecKeys, as in esp-idf-dashio and DashioGeneric.
 
  The keys are one NVS blob, "keys" in the namespace "dashsec", encrypted under the device's key, as the passwords are
@@ -45,9 +45,9 @@
 #include "sec/dashio_sec_arduino.h" // in the shared Dashio library
 #include <time.h>
 
-#define DASH_S2_ROTATION_DAYS 3 // As esp-idf-dashio's default
-
 namespace {
+
+constexpr int S2_ROTATION_DAYS = 3;          // A new key every 3 days, as esp-idf-dashio's default
 
 constexpr char KEYS_NAMESPACE[] = "dashsec"; // As esp-idf-dashio
 constexpr char KEYS_NAME[] = "keys";
@@ -128,7 +128,7 @@ void dashEnableS2() {
     static const DashS2Ops s2Ops = {DashSecKeys::s2Active, DashSecKeys::get, DashioMQTT::s2Login,
                                     DashioMQTT::s2Message, accountSetup}; // Constant: no start-up code
     if (dashS2 == nullptr) {
-        DashSecKeys::init(dashSecKeysDefaultStore(), DASH_S2_ROTATION_DAYS); // Loaded when first needed
+        DashSecKeys::init(dashSecKeysDefaultStore(), S2_ROTATION_DAYS); // Loaded when first needed
         dashS2 = &s2Ops;
     }
 }

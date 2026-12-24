@@ -51,7 +51,7 @@ bool getDeviceKey(uint8_t key[DASH_SEC_AES256_KEY_LEN], bool create) {
     static std::mutex keyMutex; // The key is made once, though S2 saves from the MQTT task and provisioning from loop()
     std::lock_guard<std::mutex> lock(keyMutex);
     Preferences keyPrefs;
-    if (!keyPrefs.begin(KEY_NAMESPACE, false)) {
+    if (!keyPrefs.begin(KEY_NAMESPACE, !create)) { // Read-only unless the key may be made: a read writes nothing
         return false;
     }
     bool ok = keyPrefs.isKey(KEY_NAME) && (keyPrefs.getBytesLength(KEY_NAME) == DASH_SEC_AES256_KEY_LEN) &&

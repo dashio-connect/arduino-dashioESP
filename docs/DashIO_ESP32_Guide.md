@@ -968,10 +968,12 @@ dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
 
 - The passwords are encrypted with AES-256-GCM under a random key that the library makes for each device the first time, and keeps apart from them. The device name, WiFi SSID and Dash username are kept as before.
 - Passwords that a sketch has already stored are encrypted the first time the sketch with <code>enableEncryption()</code> starts, and the plain copies removed. The serial monitor shows <code>Passwords now stored encrypted</code>.
+- The ESP32's WiFi driver normally keeps a plain copy of the WiFi password of its own. <code>enableEncryption()</code> turns that off (<code>WiFi.persistent(false)</code>: the library gives the driver the password at each connect, so it doesn't need one), and erases a copy stored before. The serial monitor shows <code>The WiFi driver's stored copy of the WiFi password erased</code>. Call <code>enableEncryption()</code> before anything starts the WiFi.
+- A removed plain copy (the library's or the WiFi driver's) is only marked erased: its bytes can stay in the flash until the ESP32 reuses that space. To be sure none is left on a device that has had plain passwords, erase the whole flash once (Tools &gt; Erase All Flash Before Sketch Upload), upload the sketch with <code>enableEncryption()</code>, and provision it again.
 - Once the passwords are encrypted, a sketch built without <code>enableEncryption()</code> can't read them: it starts with no passwords, so the device can't join the WiFi or log in. Set them again from the <strong>Dash</strong> app (see above), or put <code>enableEncryption()</code> back. Nothing is lost by putting it back, unless the passwords were set again in the meantime.
 - If the stored passwords can't be decrypted (for example, the device's flash was partly erased), the serial monitor shows <code>A stored password couldn't be decrypted: provision the device again</code>, and the device starts with no passwords.
 - This stops casual reads of the flash and a copied settings area. It doesn't stop someone with the device in hand who reads the whole flash, key included: for that, turn on the ESP32's flash encryption.
-- It adds about 4.5 KB of flash and 570 bytes of RAM, and only to sketches that call <code>enableEncryption()</code>.
+- It adds about 5 KB of flash and 570 bytes of RAM, and only to sketches that call <code>enableEncryption()</code>.
 - ESP32 only. The ESP8266 keeps the passwords as before.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>

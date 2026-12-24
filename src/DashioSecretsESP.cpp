@@ -6,6 +6,10 @@
  key (DashioDeviceKeyESP.cpp). That stops casual reads and a copied "dashio" namespace, not a full flash dump: only
  flash encryption stops that.
 
+ The WiFi driver keeps a plain copy of the WiFi password (and the PMK made from it) in its own NVS namespace,
+ "nvs.net80211", unless told not to (F24). DashioWiFi passes the logins at every begin(), so enableEncryption() turns
+ that copy off (WiFi.persistent(false)), and load() erases a copy stored before.
+
  MIT License
 
  Copyright (c) 2026 Craig Tuffnell, DashIO Connect Limited
@@ -33,6 +37,8 @@
 
 #include "DashioProvisionESP.h"
 #include "dashio_device_key_esp.h"
+#include <WiFi.h>
+#include "nvs.h"
 
 namespace {
 
@@ -90,8 +96,32 @@ bool loadPassword(Preferences &prefs, const char *plainKey, const char *encKey, 
     return !prefs.isKey(encKey) || loadSecret(prefs, encKey, value, size);
 }
 
+// The WiFi driver's stored settings are erased if they hold the password ("sta.pswd", "sta.apinfo") or the PMK
+// ("sta.apsw"): its other settings are made again at each start, and with WiFi.persistent(false) nothing is stored
+void eraseWifiDriverCopy() {
+    const char *const WIFI_DRIVER_NAMESPACE = "nvs.net80211";
+    static const char *const SECRET_KEYS[] = {"sta.pswd", "sta.apinfo", "sta.apsw"};
+    nvs_handle_t handle;
+    if (nvs_open(WIFI_DRIVER_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) {
+        return; // Nothing stored
+    }
+    bool found = false;
+    for (const char *key : SECRET_KEYS) {
+        nvs_type_t type;
+        found = found || (nvs_find_key(handle, key, &type) == ESP_OK);
+    }
+    nvs_close(handle);
+    if (found && (nvs_open(WIFI_DRIVER_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK)) {
+        bool erased = (nvs_erase_all(handle) == ESP_OK) && (nvs_commit(handle) == ESP_OK);
+        nvs_close(handle);
+        Serial.println(erased ? F("The WiFi driver's stored copy of the WiFi password erased")
+                              : F("The WiFi driver's stored copy of the WiFi password couldn't be erased"));
+    }
+}
+
 // prefs is open read-only, so plain copies are moved over with a second handle on the same namespace
 void loadPasswords(Preferences &prefs, DeviceData &deviceData) {
+    eraseWifiDriverCopy();
     bool saveNeeded = false;
     bool wifiOk = loadPassword(prefs, WIFI_PLAIN_KEY, WIFI_ENC_KEY, deviceData.wifiPassword,
                                sizeof(deviceData.wifiPassword), saveNeeded);
@@ -115,6 +145,7 @@ const DashSecretOps secretOpsAesGcm = {savePasswords, loadPasswords};
 } // namespace
 
 void DashioProvision::enableEncryption() {
+    WiFi.persistent(false); // The WiFi driver keeps no plain copy of the password (F24)
     secretOps = &secretOpsAesGcm;
 }
 

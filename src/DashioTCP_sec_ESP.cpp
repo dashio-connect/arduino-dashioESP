@@ -166,17 +166,16 @@ void DashioTCP::secHandleMessage(int index, MessageData *message) {
 }
 
 void DashioTCP::secHandle(int index, MessageData *message) {
-    DashioTCP *tcp = this;
     DashSecSession &session = sessions[index];
-    DashioDevice *device = tcp->dashioDevice;
+    DashioDevice *device = dashioDevice;
     String control = controlName(device, message->control);
-    if (tcp->printMessages && (message->control != dashEncrypted)) {
+    if (printMessages && (message->control != dashEncrypted)) {
         Serial.println(message->getReceivedMessageForPrint(control));
     }
 
     switch (dashSecTcpIncoming(std::string(control.c_str()))) {
     case DashSecTcpAction::HANDLE:
-        tcp->secHandleMessage(index, message);
+        secHandleMessage(index, message);
         break;
     case DashSecTcpAction::CONNECT: { // An authenticated client keeps its keys until the new tag
         std::string nonceB64, pubB64;
@@ -187,10 +186,10 @@ void DashioTCP::secHandle(int index, MessageData *message) {
         keys.wipe();
         String reply = (ret == 0) ? device->getConnectMessage(nonceB64.c_str(), pubB64.c_str())
                                   : device->getSecurityMessage(SEC_TAG_ID, SEC_FAIL);
-        if (tcp->printMessages) {
+        if (printMessages) {
             Serial.println((ret == 0) ? F("TCP: key exchange started") : F("TCP: key exchange failed"));
         }
-        tcp->secSendRaw(index, reply.c_str(), reply.length());
+        secSendRaw(index, reply.c_str(), reply.length());
         break;
     }
     case DashSecTcpAction::SEC: {
@@ -199,8 +198,8 @@ void DashioTCP::secHandle(int index, MessageData *message) {
         }
         bool verified = dashVerifyTag(session, securityLevel, message->payloadStr);
         String reply = device->getSecurityMessage(SEC_TAG_ID, verified ? SEC_SUCCESS : SEC_FAIL);
-        tcp->secSendRaw(index, reply.c_str(), reply.length()); // Everything after this uses the new keys
-        if (tcp->printMessages) {
+        secSendRaw(index, reply.c_str(), reply.length()); // Everything after this uses the new keys
+        if (printMessages) {
             Serial.println(verified ? F("TCP: authenticated") : F("TCP: tag not verified"));
         }
         break;
@@ -214,17 +213,17 @@ void DashioTCP::secHandle(int index, MessageData *message) {
                                          std::string(message->payloadStr2.c_str()), TCP_SEC_MAX_PLAINTEXT, plain);
         }
         if (ret != 0) {
-            if (tcp->printMessages) {
+            if (printMessages) {
                 Serial.print(F("TCP: ENC not decrypted: "));
                 Serial.println(ret);
             }
             String reply = device->getSecurityMessage(SEC_ENC_ID, SEC_FAIL);
-            tcp->secSendRaw(index, reply.c_str(), reply.length());
+            secSendRaw(index, reply.c_str(), reply.length());
             break;
         }
         std::string decryptedControl = dashSecMessageControl(plain.data(), plain.size());
         if (!dashSecTcpDecryptedAllowed(decryptedControl)) {
-            if (tcp->printMessages) {
+            if (printMessages) {
                 Serial.print(F("TCP: dropped inside ENC: "));
                 Serial.println(decryptedControl.c_str());
             }
@@ -236,17 +235,17 @@ void DashioTCP::secHandle(int index, MessageData *message) {
         wipe(plain);
         if (received) {
             decrypted.connectionHandle = index;
-            if (tcp->printMessages) { // By type only: it may hold a password
+            if (printMessages) { // By type only: it may hold a password
                 Serial.print(F("**** TCP Received (ENC) **** "));
                 Serial.println(decryptedControl.c_str());
             }
-            tcp->secHandleMessage(index, &decrypted);
+            secHandleMessage(index, &decrypted);
         }
         wipeFields(decrypted);
         break;
     }
     case DashSecTcpAction::DROP:
-        if (tcp->printMessages) {
+        if (printMessages) {
             Serial.print(F("TCP: plain message dropped (TCP security): "));
             Serial.println(control);
         }

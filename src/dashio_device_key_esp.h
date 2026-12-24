@@ -19,7 +19,7 @@ constexpr size_t DASH_SEALED_HEADER_LEN = 1 + 12 + 16; // A format byte, the non
 bool dashSealedSave(Preferences &prefs, const char *name, const uint8_t *data, size_t len);
 
 // Reads and decrypts the blob name into data (size bytes at most): its length in len. False if there's no such blob
-// or it wouldn't decrypt (data then zeroed)
+// (data untouched) or it wouldn't decrypt (data zeroed)
 bool dashSealedLoad(Preferences &prefs, const char *name, uint8_t *data, size_t size, size_t &len);
 
 #endif // ESP32
