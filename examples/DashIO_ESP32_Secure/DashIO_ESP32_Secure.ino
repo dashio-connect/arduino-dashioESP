@@ -5,8 +5,9 @@
  *
  * Original ESP32, C3 and C6: too big for the default partition scheme. Choose one with more room for the app in
  * Tools > Partition Scheme, for example Minimal SPIFFS. See "Partition Scheme" in the guide.
+ * ESP32-S3: fits the default scheme, but uses about 99% of it, so adding anything needs a bigger app partition too.
  *
- * Security turned on here (see "Security" in the guide):
+ * Security turned on here (see "Security Warnings" in the guide, which links to each feature's section):
  * - BLE session security (ble_con.setSecurity()): the Dash app and the device agree a key for each connection, the
  *   app sends passwords encrypted, and only an app that passes the key exchange can use the device over BLE.
  * - TCP session security (tcp_con.setSecurity()): the same key exchange on the local network, then every message

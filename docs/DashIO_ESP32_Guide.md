@@ -30,7 +30,7 @@ You will need to add the **DashioESP** library into your project.  It is include
 
 - **Dashio** is the core messageing library used to manage messages.
 - **MQTT** by Joël Gähwiler is required for MQTT messaging.
-- **Preferences** by Volodymyr Shymanskyy is used storing WiFi and login credentials etc.
+- **Preferences** by Volodymyr Shymanskyy, which the library lists for the ESP8266. On the ESP32 the core's own Preferences, used for storing the WiFi and Dash logins, is used instead.
 - **NimBLE-Arduino** by h2zero is required for BLE messaging only for the original ESP32. It is not required for all newer ESP32 variants (e.g. ESP32-S3).
 
 <h3 id="toc_partition">Partition Scheme</h3>
@@ -41,8 +41,27 @@ You will need to add the **DashioESP** library into your project.  It is include
 
 <p>Your WiFi and Dash settings are kept when you change to either of these: they are stored in the same place in flash (NVS). Check how much room a scheme leaves for files if your sketch stores any (Minimal SPIFFS leaves 128 KB).</p>
 
-<p>The ESP32-S3 builds the examples with the default scheme, though close to its limit: <strong>DashIO_ESP32</strong> uses about 97% of it. Adding much to a sketch on the S3 needs a bigger app partition too, for example Minimal SPIFFS.</p>
+<p>The ESP32-S3 builds the examples with the default scheme, though close to its limit: <strong>DashIO_ESP32</strong> uses about 97% of it, and <strong>DashIO_ESP32_Secure</strong> about 99%. Adding much to a sketch on the S3 needs a bigger app partition too, for example Minimal SPIFFS.</p>
 
+
+<h3 id="toc_boards">Boards</h3>
+
+<p>The ESP32 boards the library supports, and the size of the two largest examples with this release (1 KB = 1024 bytes; the default partition scheme leaves 1280 KB for the sketch):</p>
+
+| Board | Connections | BLE | Partition scheme for the larger examples | DashIO_ESP32 flash / RAM | DashIO_ESP32_Secure flash / RAM |
+|---|---|---|---|---|---|
+| Original ESP32 | BLE, TCP, MQTT | NimBLE-Arduino library | Minimal SPIFFS (or Huge APP) | 1325 KB / 60 KB | 1324 KB / 61 KB |
+| ESP32-S3 | BLE, TCP, MQTT | the core's own NimBLE | Default (97% and 99% full) | 1243 KB / 51 KB | 1263 KB / 52 KB |
+| ESP32-C3 | BLE, TCP, MQTT | the core's own NimBLE | Minimal SPIFFS | 1388 KB / 42 KB | 1406 KB / 43 KB |
+| ESP32-C6 | BLE, TCP, MQTT | the core's own NimBLE | Minimal SPIFFS | 1533 KB / 47 KB | 1558 KB / 49 KB |
+| ESP32-S2 | TCP, MQTT (no BLE) | none | Default | (uses BLE) | (uses BLE) |
+
+Things to know:
+
+- Every security feature in this guide (BLE and TCP session security, S2, encrypted passwords, the certificate check) is available on all of them, except the BLE ones on the ESP32-S2, which has no BLE.
+- The ESP32-C3 has no <code>Serial2</code>, so <strong>DashioCommsKnobDial</strong> doesn't build for it. The temperature examples don't build for the ESP32-C6, because the OneWire library doesn't support it yet.
+- The ESP32-H2 (BLE only, no WiFi) isn't supported in this release.
+- This release was tested on an original ESP32 and an ESP32-S3; the ESP32-C6 with 1.5.0. The ESP32-C3 and ESP32-S2 builds are checked, but haven't been run.
 
 <h3 id="toc_5">PlatformIO</h3>
 
@@ -50,7 +69,7 @@ You will need to add the **DashioESP** library into your project.  It is include
 
 Using **Dash** with the **PlatformIO** IDE is easy.
 
-1. Install the **Dash** library into your project. The easiest way to do this is to download the <a href="https://github.com/dashio-connect/arduino-dashio">**arduino-dashio**</a> library  into the ***lib*** directory of your project.
+1. Install the **Dash** libraries into your project. The easiest way to do this is to download the <a href="https://github.com/dashio-connect/arduino-dashio">**arduino-dashio**</a> and <a href="https://github.com/dashio-connect/arduino-dashioESP">**arduino-dashioESP**</a> libraries into the ***lib*** directory of your project.
 2. Install the libraries listed above using the PlatformIO **Libraries** manager.
 3. Edit the ***platformio.ini*** file for you project by adding ```lib_ldf_mode = deep``` to enable all the required files to be found and also add ```monitor_speed = 115200``` to set the required serial monitor speed.
 
@@ -63,8 +82,7 @@ board = esp32thing_plus
 framework = arduino
 lib_deps = 
     h2zero/NimBLE-Arduino
-   	contrem/arduino-timer
-	256dpi/MQTT
+    256dpi/MQTT
 lib_ldf_mode = deep
 monitor_speed = 115200
 ```
@@ -353,7 +371,7 @@ Each Dash app that connects over TCP takes one client, including one on another 
 
 <p>In the <code>setup()</code> function we call the device setup with <code>dashDevice.setup(wifi.macAddress(), "Joe Name");</code> The two parameters describe the device to the <strong>Dash</strong> app to allow it uniquely identify each device. The wifi object supplies the <em>mac</em> to the device, to be used as a unique <em>device_ID</em>.</p>
 
-<p>We then attach the TCP connection to the <code>wifi</code> with <code>wifi.attachConnection(&;tcp_con);</code> This enables the <code>wifi</code> object to manage the TCP connection from here on in.</p>
+<p>We then attach the TCP connection to the <code>wifi</code> with <code>wifi.attachConnection(&amp;tcp_con);</code> This enables the <code>wifi</code> object to manage the TCP connection from here on in.</p>
 
 <p>We start the WiFi <code>wifi.begin(WIFI_SSID, WIFI_PASSWORD);</code> with the WiFi SSID and password. This starts the wifi and TCP connection and sets up the the mDNS (also called Bonjour or Zeroconf) to make the device discoverable on the <strong>Dash</strong> app.</p>
 
@@ -368,7 +386,7 @@ Each Dash app that connects over TCP takes one client, including one on another 
 ```
 #include "DashioESP.h"
 
-char WIFI_SSID[] = "KotukluBlue";
+char WIFI_SSID[] = "yourWiFiSSID";
 char WIFI_PASSWORD[] = "yourWiFiPassword";
 
 DashDevice dashDevice("ESP32_Type");
@@ -864,6 +882,7 @@ A provisioning library is available within the Dash library for the ESP32 (Dashi
 - WiFI Password
 - Dash MQTT broker User Name
 - Dash MQTT broker Password
+- TCP port
 
 The library exposes the following structure to contain the provisioning data:
 
@@ -950,7 +969,7 @@ void onProvisionCallback(ConnectionType connectionType, const String& message, b
 }
 ```
 
-<The callback has two purposes. Firstly, we send a message back to the <strong>Dash</strong> app to let it know that provisioning is complete. And secondly, if the WiFi or MQTT connection credentials have changed, we need to restart the WiFi or MQTT connection. In the above example we call <code>mqtt_con.setup</code> to update the MQTT connection with the new username and password and <code>wifi.begin</code> to update wifi with the new SSID and password. Alternatively, you could reboot the processor for a fresh start which would also update the MQTT connection and WiFi credentials.
+<p>The callback has two purposes. Firstly, we send a message back to the <strong>Dash</strong> app to let it know that provisioning is complete. And secondly, if the WiFi or MQTT connection credentials have changed, we need to restart the WiFi or MQTT connection. In the above example we call <code>mqtt_con.setup</code> to update the MQTT connection with the new username and password and <code>wifi.begin</code> to update wifi with the new SSID and password. Alternatively, you could reboot the processor for a fresh start which would also update the MQTT connection and WiFi credentials.</p>
 
 To provision your device, run the <strong>Dash</strong> app and tap the <img src="https://dashio.io/wp-content/uploads/2026/07/iot_many_blue_44.png" width="20"> <strong>All Devices</strong> button and select your device. Tap the <img src="https://dashio.io/wp-content/uploads/2022/09/key_44_blue.png" width="20"> <strong>Provisioning</strong> button and follow the instructions.
 
