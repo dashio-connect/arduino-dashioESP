@@ -36,6 +36,7 @@
 
 #include "sec/dashio_security.hpp"  // in the shared Dashio library
 #include "sec/dashio_sec_arduino.h" // in the shared Dashio library
+#include "DashioControls.h"         // in the shared Dashio library
 #include "dashio_s2_esp.h"
 
 namespace {
@@ -71,7 +72,7 @@ void DashioBLE::setSecurityLevel(DashSecurityLevel level) {
         sessions = new DashSecSession[maxBLEclients];
     }
     static const DashBleSecOps secOpsOn = {secHandle, secBroadcast, secStarted}; // Constant: no start-up code
-    MessageData::controlHook = securityControl; // SEC and ENC parsed
+    MessageData::controlHook = dashLibraryControl; // SEC and ENC parsed (and DATA, for the layout upload)
     secOps = &secOpsOn;
 }
 

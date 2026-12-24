@@ -1133,6 +1133,11 @@ void DashioMQTT::handleMessage(MessageData *message) {
     if (printMessages) {
         Serial.println(message->getReceivedMessageForPrint(dashioDevice->getControlTypeStr(message->control)));
     }
+#ifdef ESP32
+    if ((layoutUpload != nullptr) && layoutUpload(this, message)) {
+        return; // CFG DASH, or the server's reply to a piece of the layout
+    }
+#endif
 
     switch (message->control) {
         case who:
@@ -1180,8 +1185,13 @@ void DashioMQTT::sendServerConfig() {
     size_t c64Length = strlen_P(dashioDevice->configC64Str);
     size_t length = header.length() + c64Length + 1;
     if (length > MQTT_MAX_PAYLOAD) {
+#ifdef ESP32
+        Serial.printf("Layout is %u bytes, over the %u bytes that can be sent to the Dash server: not sent. Call mqtt_con.enableLayoutUpload() to send it in pieces (see the guide)\n",
+                      (unsigned)c64Length, (unsigned)(MQTT_MAX_PAYLOAD - header.length() - 1));
+#else
         Serial.printf("Layout is %u bytes, over the %u bytes that can be sent to the Dash server: not sent\n",
                       (unsigned)c64Length, (unsigned)(MQTT_MAX_PAYLOAD - header.length() - 1));
+#endif
         return;
     }
     String message((char *)0);
@@ -1196,6 +1206,9 @@ void DashioMQTT::sendServerConfig() {
 
 void DashioMQTT::run() {
 #ifdef ESP32
+    if (layoutUpload != nullptr) {
+        layoutUpload(this, nullptr); // A piece of the layout sent again if the server hasn't replied
+    }
     if (taskMode()) { // The MQTT task does the network work; here only handle incoming messages and status
         dispatchStatus();
         if (takeMessage()) {

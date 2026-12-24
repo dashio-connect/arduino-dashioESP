@@ -189,6 +189,10 @@ private:
     bool certCheck = false;  // enableCertCheck() was called: wifiClient has the CA, so begin() leaves it alone
     // Set by enableServerClock(): asks for the time at each login (message nullptr) and sets the clock from CLK
     void (*serverClock)(DashioMQTT *mqtt, MessageData *message) = nullptr;
+    // Set by enableLayoutUpload() (DashioLayoutUploadESP.cpp): every received message goes to it first, and it returns
+    // true for the ones it takes (CFG DASH, and the server's DATA CFG SVR_ACK/SVR_NACK); run() calls it with nullptr
+    // to resend a piece that got no reply
+    bool (*layoutUpload)(DashioMQTT *mqtt, MessageData *message) = nullptr;
     static void handleServerClock(DashioMQTT *mqtt, MessageData *message);
     // S2 (DashioS2ESP.cpp), reached through dashS2
     static void s2Login(DashioMQTT *mqtt);
@@ -283,6 +287,10 @@ public:
     // for Event Logs and Time Graphs. The reply still reaches the incoming message callback as dashClock. Call in
     // setup(). Without it the sketch asks for the time itself, as before 1.5.0.
     void enableServerClock();
+    // New in 1.6.0. When the Dash server asks a store and forward device for its layout, sends it in acknowledged
+    // pieces, so a layout of any size reaches the server. Without it, the layout goes in one message, and one over about
+    // 1890 characters isn't sent. Call in setup(), before wifi.begin()
+    void enableLayoutUpload();
 #endif
 #ifdef ESP8266
     // TLS session resumption across deep sleep. Set before WiFi connects; the session must stay in memory (global or static).

@@ -43,6 +43,7 @@ Requires **Dashio** 1.3.0 or later.
 - ESP32: security warnings. A sketch without BLE session security, TCP session security or *enableEncryption()* gets a warning in the serial monitor, once after start, naming the call that turns it on; with S1, S2 is recommended. As 1.5.0's certificate warning (whose text now names *mqtt_con*, as the examples do), *dashDevice.setSecurityWarnings(false)* turns them off. They cost 150 to 510 bytes of flash. See *Security Warnings* in the ESP32 guide.
 - ESP32: fix new WiFi details set from the **Dash** app (provisioning) crashing and restarting the ESP32 when it reconnected, with TCP in the sketch: mDNS is now stopped before the WiFi restarts.
 - The ESP32 guide has a board table (*Boards*): connections, BLE stack, partition scheme and the examples' sizes for each ESP32.
+- New, ESP32: *DashioMQTT::enableLayoutUpload()* sends a store and forward device's layout to the **dash** server in acknowledged pieces of 1000 characters (*DATA CFG SVR_UPD*), so a layout of any size reaches it. Without it, the layout goes in one message as before, and one over about 1890 characters isn't sent: the serial monitor's message now names the call. Off unless the sketch calls it; about 2.4 KB of flash when it does. See *Sending the Layout to the Dash Server* in the ESP32 guide.
 - New example *DashIO_ESP32_Secure*: BLE, TCP and MQTT with provisioning and DashIO's security features turned on (BLE and TCP at S2).
 
 ### 1.5.0 (unreleased)

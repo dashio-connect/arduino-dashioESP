@@ -671,6 +671,28 @@ void onStatusCallback(StatusCode statusCode) {
 
 <p><strong>Always initialise the <code>struct timeval</code>.</strong> The microseconds field <code>tv_usec</code> is added to the clock without any checking, so an uninitialised structure can leave the clock wrong by many minutes.</p>
 
+<h3 id="toc_mqtt_layout">Sending the Layout to the Dash Server (Store and Forward)</h3>
+
+<p>A store and forward device connects to the <strong>Dash</strong> server now and then, and the server holds messages for it while it's away. So that the <strong>Dash</strong> app can show the device while it's offline, the server asks the device for its layout (see <a href="#toc_12">Layout Configuration</a>) when it doesn't have a copy. Store and forward is on for a device when its layout's provisioning setup includes <strong>SAF</strong> (set when you export the layout from the <strong>Dash</strong> app) and "Message Store &amp; Forward" is turned on for the device in your Dash account.</p>
+
+<p>The library answers the server by itself. Without anything more, it sends the layout in one MQTT message, which takes a layout of up to about 1890 characters. A bigger one isn't sent, and the serial monitor says:</p>
+
+<div><pre><code class="language-none">Layout is 2836 bytes, over the 1887 bytes that can be sent to the Dash server: not sent. Call mqtt_con.enableLayoutUpload() to send it in pieces (see the guide)
+</code></pre></div>
+
+<p><strong>New in 1.6.0.</strong> Call <code>enableLayoutUpload()</code> in <code>setup()</code>, before <code>wifi.begin()</code>, and the layout goes to the server in pieces of 1000 characters, each one checked and acknowledged by the server, so a layout of any size gets there:</p>
+
+<div><pre><code class="language-none">mqtt_con.enableLayoutUpload();
+</code></pre></div>
+
+<p>Things to know:</p>
+
+- The server asks only when it has no copy of this layout, and it keeps a copy for each layout (by the hash that <code>WHO</code> sends). So it asks once, and again only after the layout changes.
+- A piece the server doesn't acknowledge within 4 seconds, or reports as damaged, is sent again, up to 3 times. If it still doesn't get through, the upload stops, and the server asks again the next time the device connects.
+- The serial monitor shows <code>Layout sent to the Dash server</code> when it's done.
+- It adds about 2.4 KB of flash, and only to sketches that call <code>enableLayoutUpload()</code>.
+- ESP32 only.
+
 <h3 id="toc_s2">Per-Device Keys (S2)</h3>
 
 <p><strong>New in 1.6.0.</strong> BLE and TCP session security (S1) use a key built into every <strong>Dash</strong> app, so any copy of the app can pass the key exchange. With S2, the IoT device makes a key of its own and gives it to the <strong>Dash</strong> server, which passes it only to apps signed in to the device's Dash account (or an account it's shared with). Only those apps can connect over BLE and TCP. Set BLE, TCP or both to <code>DASH_SEC_ENCRYPT_AND_KEY</code>, and connect MQTT to the <strong>Dash</strong> server:</p>
