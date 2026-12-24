@@ -306,6 +306,7 @@ ble_con.begin();
 - Messages from the IoT device to the app aren't encrypted; the app encrypts what it sends that must stay secret.
 - It adds about 11 KB of flash, and only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each BLE connection allowed.
 - With <code>DASH_SEC_ENCRYPT_AND_KEY</code> the key exchange uses a key made for this device instead of the built-in one, so only apps on the owner's Dash account can connect: see <a href="#toc_s2">Per-Device Keys (S2)</a>.
+- Without session security, <code>begin()</code> prints a warning in the serial monitor: see <a href="#toc_sec_warnings">Security Warnings</a>. Call <code>setSecurity()</code> before <code>begin()</code>, or the warning is printed anyway.
 - ESP32 only.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
@@ -441,6 +442,7 @@ wifi.attachConnection(&amp;tcp_con);
 - Only one <code>DashTCP</code> in a sketch can have security.
 - It adds about 14.5 KB of flash, or about 6.5 KB with BLE session security also on (they share their code), only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each TCP client allowed.
 - With <code>DASH_SEC_ENCRYPT_AND_KEY</code> the key exchange uses a key made for this device: see <a href="#toc_s2">Per-Device Keys (S2)</a>.
+- Without TCP security, a warning is printed in the serial monitor when the WiFi first connects: see <a href="#toc_sec_warnings">Security Warnings</a>.
 - ESP32 only. The ESP8266's TCP works as before.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
@@ -582,10 +584,10 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 
 <p>Without <code>enableCertCheck()</code>, the IoT device connects as in earlier versions, and prints this warning in the serial monitor once after it starts:</p>
 
-<div><pre><code class="language-none">DashIO: the MQTT server's certificate isn't checked. Call mqtt.enableCertCheck() to check it (see the guide)
+<div><pre><code class="language-none">DashIO: the MQTT server's certificate isn't checked. Call mqtt_con.enableCertCheck() to check it (see the guide)
 </code></pre></div>
 
-<p>If your sketch runs without the check on purpose (for example, with a test broker), turn the warning off in <code>setup()</code> with <code>dashDevice.setSecurityWarnings(false);</code></p>
+<p>If your sketch runs without the check on purpose (for example, with a test broker), turn the warning off: see <a href="#toc_sec_warnings">Security Warnings</a>.</p>
 
 <h3 id="toc_mqtt_buffer">MQTT Incoming Message Buffer</h3>
 
@@ -676,6 +678,30 @@ tcp_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY);
 - ESP32 only, and not on the ESP32-H2 (no WiFi): there BLE stays at S1.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example uses S2 on both BLE and TCP.</p>
+
+<h3 id="toc_sec_warnings">Security Warnings</h3>
+
+<p><strong>New in 1.6.0.</strong> On the ESP32, a sketch that leaves a security feature off is told so in the serial monitor, with the call that turns it on. Each warning is printed once after the IoT device starts (not again when the WiFi reconnects), whatever the Core Debug Level:</p>
+
+<div><pre><code class="language-none">DashIO: BLE security is off. Call ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)
+DashIO: TCP security is off. Call tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)
+DashIO: the WiFi and Dash passwords are stored unencrypted. Call dashProvision.enableEncryption() before load() to encrypt them (see the guide)
+DashIO: the MQTT server's certificate isn't checked. Call mqtt_con.enableCertCheck() to check it (see the guide)
+</code></pre></div>
+
+<p>With BLE or TCP session security at S1, the IoT device recommends S2 instead:</p>
+
+<div><pre><code class="language-none">DashIO: BLE uses the built-in key (S1). Call ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY) for a key of its own from the Dash server (S2, see the guide)
+</code></pre></div>
+
+<p>The warnings name the objects as the examples do (<code>ble_con</code>, <code>tcp_con</code>, <code>mqtt_con</code>, <code>dashProvision</code>): use your own names. The sections above say what each feature does and costs: <a href="#toc_ble_sec">BLE Session Security</a>, <a href="#toc_tcp_sec">TCP Session Security</a>, <a href="#toc_mqtt_cert">Checking the Server's Certificate</a>, <a href="#toc_s2">Per-Device Keys (S2)</a> and <a href="#toc_prov_encrypt">Keeping the Passwords Encrypted</a>.</p>
+
+<p>If your sketch leaves a feature off on purpose (a test rig, or the serial port wired to other equipment), turn the warnings off in <code>setup()</code>, before anything starts:</p>
+
+<div><pre><code class="language-none">dashDevice.setSecurityWarnings(false);
+</code></pre></div>
+
+<p>The warnings are text only: they add a few hundred bytes of flash, and no feature's code. The ESP8266 prints none.</p>
 
 <h3 id="toc_11">Combining BLE, TCP and MQTT</h3>
 
@@ -974,6 +1000,7 @@ dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
 - If the stored passwords can't be decrypted (for example, the device's flash was partly erased), the serial monitor shows <code>A stored password couldn't be decrypted: provision the device again</code>, and the device starts with no passwords.
 - This stops casual reads of the flash and a copied settings area. It doesn't stop someone with the device in hand who reads the whole flash, key included: for that, turn on the ESP32's flash encryption.
 - It adds about 5 KB of flash and 570 bytes of RAM, and only to sketches that call <code>enableEncryption()</code>.
+- Without <code>enableEncryption()</code>, <code>load()</code> prints a warning in the serial monitor: see <a href="#toc_sec_warnings">Security Warnings</a>.
 - ESP32 only. The ESP8266 keeps the passwords as before.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>

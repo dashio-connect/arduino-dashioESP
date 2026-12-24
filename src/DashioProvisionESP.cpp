@@ -26,6 +26,10 @@
 
 #include "DashioProvisionESP.h"
 
+#ifdef ESP32
+void dashSecurityWarning(bool &warned, const char *text); // DashioESP.cpp (declared in DashioESP.h)
+#endif
+
 DashioProvision::DashioProvision(DashioDevice *_dashioDevice) {
     dashioDevice = _dashioDevice;
 }
@@ -161,6 +165,10 @@ void DashioProvision::load() {
     } else
 #endif
     {
+#ifdef ESP32
+        static bool warned = false;
+        dashSecurityWarning(warned, "DashIO: the WiFi and Dash passwords are stored unencrypted. Call dashProvision.enableEncryption() before load() to encrypt them (see the guide)");
+#endif
         str = preferences.getString("wifiPassword", "");
         COPY_FIELD(deviceDataRead.wifiPassword, str);
 

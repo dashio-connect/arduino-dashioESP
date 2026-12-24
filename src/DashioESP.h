@@ -84,6 +84,10 @@
 struct DashS2Ops;
 extern const DashS2Ops *dashS2;
 void dashEnableS2();
+
+// Security warnings (decision 16): text printed straight to Serial (F8), once (warned), unless
+// dashDevice.setSecurityWarnings(false). Text only: a warning references no feature code
+void dashSecurityWarning(bool &warned, const char *text);
 #endif
 
 // ---------------------------------------- TCP ----------------------------------------
@@ -96,6 +100,7 @@ class DashioTCP;
 struct DashTcpSecOps {
     void (*run)(DashioTCP *tcp);                                    // run(): new clients, received messages
     void (*send)(DashioTCP *tcp, int index, const String& message); // Encrypted once the client is authenticated
+    void (*started)();                                              // begin(): recommends S2 when only S3 is on
 };
 #endif
 
@@ -345,6 +350,7 @@ class DashioBLE;
 struct DashBleSecOps {
     void (*handle)(DashioBLE *ble, MessageData *message, bool fromEncrypted); // Every received message
     void (*broadcast)(DashioBLE *ble, const String& message);                // sendMessage(): authenticated apps only
+    void (*started)();                                                        // begin(): recommends S2 when only S1 is on
 };
 
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(USE_NIMBLE)

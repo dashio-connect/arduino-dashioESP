@@ -46,6 +46,16 @@ constexpr size_t TCP_SEC_MAX_PLAINTEXT = 16384; // The longest message encrypted
 DashioTCP *owner = nullptr;
 DashSecurityLevel securityLevel = DASH_SEC_NONE;
 DashSecSession *sessions = nullptr; // One per client
+
+// begin(): S2 recommended (decision 16) when this connection has S1 only. H2: S1 is all it can have
+void secStarted() {
+#ifndef CONFIG_IDF_TARGET_ESP32H2
+    if (securityLevel == DASH_SEC_ENCRYPT_ONLY) {
+        static bool warned = false;
+        dashSecurityWarning(warned, "DashIO: TCP uses the built-in key (S1). Call tcp_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY) for a key of its own from the Dash server (S2, see the guide)");
+    }
+#endif
+}
 } // namespace
 
 void DashioTCP::setSecurityLevel(DashSecurityLevel level) {
@@ -62,7 +72,7 @@ void DashioTCP::setSecurityLevel(DashSecurityLevel level) {
     if (sessions == nullptr) {
         sessions = new DashSecSession[maxTCPclients];
     }
-    static const DashTcpSecOps secOpsOn = {secRun, secSend}; // Constant: no start-up code
+    static const DashTcpSecOps secOpsOn = {secRun, secSend, secStarted}; // Constant: no start-up code
     MessageData::controlHook = securityControl; // SEC and ENC parsed
     secOps = &secOpsOn;
 }

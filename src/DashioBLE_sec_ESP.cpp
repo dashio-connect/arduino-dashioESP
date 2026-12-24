@@ -43,6 +43,16 @@ namespace {
 // only with setSecurity()
 DashSecurityLevel securityLevel = DASH_SEC_NONE;
 DashSecSession *sessions = nullptr; // One per client
+
+// begin(): S2 recommended (decision 16) when this connection has S1 only. H2: S1 is all it can have
+void secStarted() {
+#ifndef CONFIG_IDF_TARGET_ESP32H2
+    if (securityLevel == DASH_SEC_ENCRYPT_ONLY) {
+        static bool warned = false;
+        dashSecurityWarning(warned, "DashIO: BLE uses the built-in key (S1). Call ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY) for a key of its own from the Dash server (S2, see the guide)");
+    }
+#endif
+}
 } // namespace
 
 void DashioBLE::setSecurityLevel(DashSecurityLevel level) {
@@ -60,7 +70,7 @@ void DashioBLE::setSecurityLevel(DashSecurityLevel level) {
     if (sessions == nullptr) {
         sessions = new DashSecSession[maxBLEclients];
     }
-    static const DashBleSecOps secOpsOn = {secHandle, secBroadcast}; // Constant: no start-up code
+    static const DashBleSecOps secOpsOn = {secHandle, secBroadcast, secStarted}; // Constant: no start-up code
     MessageData::controlHook = securityControl; // SEC and ENC parsed
     secOps = &secOpsOn;
 }

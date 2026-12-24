@@ -112,6 +112,13 @@ void DashioWiFi::applyPowerSave() {
 }
 
 void DashioWiFi::begin(char *ssid, char *password) {
+#ifdef ESP32
+    // Again (new WiFi details from provisioning): mDNS must end while its network interface is still there. Ended
+    // after WiFi goes off, at the reconnect, it frees the gone interface and crashes the ESP32 (F25)
+    if (tcpConnection != nullptr) {
+        MDNS.end();
+    }
+#endif
     // Below is required to get WiFi to connect reliably on ESP32
     WiFi.disconnect(true);
     delay(1000);
@@ -321,6 +328,14 @@ void DashioTCP::begin() {
     wifiServer.end();
 #endif
     wifiServer.begin(tcpPort);
+#ifdef ESP32
+    if (secOps != nullptr) {
+        secOps->started();
+    } else {
+        static bool warned = false; // Once per start: begin() runs on every WiFi connect
+        dashSecurityWarning(warned, "DashIO: TCP security is off. Call tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)");
+    }
+#endif
 }
 
 uint8_t DashioTCP::hasClient() {
@@ -847,11 +862,7 @@ void DashioMQTT::doBegin() {
         wifiClient.setInsecure();
 #ifdef ESP32
         static bool warned = false; // Once per start: begin() runs on every WiFi connect
-        if (!warned && DashioDevice::securityWarnings) {
-            warned = true;
-            // Straight to Serial, whatever the log level, so it's seen (F8)
-            Serial.println(F("DashIO: the MQTT server's certificate isn't checked. Call mqtt.enableCertCheck() to check it (see the guide)"));
-        }
+        dashSecurityWarning(warned, "DashIO: the MQTT server's certificate isn't checked. Call mqtt_con.enableCertCheck() to check it (see the guide)");
 #endif
     }
 
@@ -1270,6 +1281,13 @@ void DashioMQTT::setTLSBufferSizes(int recvBytes, int xmitBytes) {
 
 #ifdef ESP32
 const DashS2Ops *dashS2 = nullptr; // S2: set by dashEnableS2() (DashioS2ESP.cpp)
+
+void dashSecurityWarning(bool &warned, const char *text) {
+    if (!warned && DashioDevice::securityWarnings) {
+        warned = true;
+        Serial.println(text);
+    }
+}
 #endif
 
 // ---------------------------------------- BLE ----------------------------------------
@@ -1624,6 +1642,12 @@ void DashioBLE::begin(uint32_t _passKey) {
     pAdvertising->setName(localName);
     pAdvertising->setPreferredParams(0x06,0x12);
     pAdvertising->start();
+    if (secOps != nullptr) {
+        secOps->started();
+    } else {
+        static bool warned = false;
+        dashSecurityWarning(warned, "DashIO: BLE security is off. Call ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)");
+    }
 }
     
 String DashioBLE::macAddress() {
@@ -1909,6 +1933,12 @@ void DashioBLE::begin(uint32_t _passKey) {
     }
 
     ble_begin();
+    if (secOps != nullptr) {
+        secOps->started();
+    } else {
+        static bool warned = false;
+        dashSecurityWarning(warned, "DashIO: BLE security is off. Call ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)");
+    }
 }
     
 String DashioBLE::macAddress() {
