@@ -61,6 +61,7 @@ Things to know:
 - Every security feature in this guide (BLE and TCP session security, S2, encrypted passwords, the certificate check) is available on all of them, except the BLE ones on the ESP32-S2, which has no BLE.
 - The ESP32-C3 has no <code>Serial2</code>, so <strong>DashioCommsKnobDial</strong> doesn't build for it. The temperature examples don't build for the ESP32-C6, because the OneWire library doesn't support it yet.
 - The ESP32-H2 (BLE only, no WiFi) isn't supported in this release.
+- The security features share their code (the crypto library and its random-number generator), so together they cost less than the sum of each alone. A sketch with BLE, TCP, MQTT and provisioning grows by about 32 KB of flash and 800 bytes of RAM with all of them on (encrypted passwords, the certificate check, the server clock, and S2 on BLE and TCP). Its free heap with MQTT connected falls by about 3.5 KB, and the lowest it reaches while connecting by about 6 KB on an original ESP32 and 7.5 KB on an ESP32-S3 (to about 25 KB and 13 KB): leave room for that in a sketch that uses a lot of RAM.
 - This release was tested on an original ESP32 and an ESP32-S3; the ESP32-C6 with 1.5.0. The ESP32-C3 and ESP32-S2 builds are checked, but haven't been run.
 
 <h3 id="toc_5">PlatformIO</h3>
@@ -322,7 +323,7 @@ ble_con.begin();
 - It replaces the passkey: with session security on, the app isn't asked for a passkey, even if <code>begin()</code> is given one. Keep the passkey only for apps without session security.
 - If you turn session security on or off for a device the <strong>Dash</strong> app already knows, delete the device in the app and add it again.
 - Messages from the IoT device to the app aren't encrypted; the app encrypts what it sends that must stay secret.
-- It adds about 11 KB of flash, and only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each BLE connection allowed.
+- It adds about 14 KB of flash and 600 bytes of RAM, and only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each BLE connection allowed. The security features share their code, so each one after the first costs less: see <a href="#toc_boards">Boards</a>.
 - With <code>DASH_SEC_ENCRYPT_AND_KEY</code> the key exchange uses a key made for this device instead of the built-in one, so only apps on the owner's Dash account can connect: see <a href="#toc_s2">Per-Device Keys (S2)</a>.
 - Without session security, <code>begin()</code> prints a warning in the serial monitor: see <a href="#toc_sec_warnings">Security Warnings</a>. Call <code>setSecurity()</code> before <code>begin()</code>, or the warning is printed anyway.
 - ESP32 only.
@@ -458,7 +459,7 @@ wifi.attachConnection(&amp;tcp_con);
 - A plain TCP tool (for example <code>nc</code>) gets only WHO answered.
 - Each TCP client has its own keys, so <code>maxTCPclients</code> clients can be connected at once, as before.
 - Only one <code>DashTCP</code> in a sketch can have security.
-- It adds about 14.5 KB of flash, or about 6.5 KB with BLE session security also on (they share their code), only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each TCP client allowed.
+- It adds about 17 KB of flash and 600 bytes of RAM, or about 6.5 KB of flash with BLE session security also on (they share their code), only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each TCP client allowed.
 - With <code>DASH_SEC_ENCRYPT_AND_KEY</code> the key exchange uses a key made for this device: see <a href="#toc_s2">Per-Device Keys (S2)</a>.
 - Without TCP security, a warning is printed in the serial monitor when the WiFi first connects: see <a href="#toc_sec_warnings">Security Warnings</a>.
 - ESP32 only. The ESP8266's TCP works as before.
@@ -692,7 +693,7 @@ tcp_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY);
 - A new key is made every 3 days, once the clock has been set (<code>enableServerClock()</code>, or your own). An app that hasn't fetched the new key yet can still use the old one.
 - Setting another Dash account from the app (provisioning, over BLE or TCP) forgets the keys at once: back to S1, and a new key goes to the new account at its first login. A new password for the same account keeps them. An MQTT login to another account set some other way (a new default in the sketch) forgets them too.
 - To forget the keys yourself (for example on a long button press, if the owner has lost the Dash account), call <code>dashProvision.forgetS2Keys()</code>. The device is back at S1 until the server confirms a new key.
-- It adds about 6.5 KB of flash and 200 bytes of RAM to a sketch with BLE or TCP session security, and only to sketches that ask for <code>DASH_SEC_ENCRYPT_AND_KEY</code>.
+- It adds about 7.5 KB of flash and 200 bytes of RAM to a sketch with BLE and TCP session security, and only to sketches that ask for <code>DASH_SEC_ENCRYPT_AND_KEY</code>.
 - ESP32 only, and not on the ESP32-H2 (no WiFi): there BLE stays at S1.
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example uses S2 on both BLE and TCP.</p>
@@ -1018,7 +1019,7 @@ dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
 - Once the passwords are encrypted, a sketch built without <code>enableEncryption()</code> can't read them: it starts with no passwords, so the device can't join the WiFi or log in. Set them again from the <strong>Dash</strong> app (see above), or put <code>enableEncryption()</code> back. Nothing is lost by putting it back, unless the passwords were set again in the meantime.
 - If the stored passwords can't be decrypted (for example, the device's flash was partly erased), the serial monitor shows <code>A stored password couldn't be decrypted: provision the device again</code>, and the device starts with no passwords.
 - This stops casual reads of the flash and a copied settings area. It doesn't stop someone with the device in hand who reads the whole flash, key included: for that, turn on the ESP32's flash encryption.
-- It adds about 5 KB of flash and 570 bytes of RAM, and only to sketches that call <code>enableEncryption()</code>.
+- It adds about 6 KB of flash and 600 bytes of RAM, and only to sketches that call <code>enableEncryption()</code>.
 - Without <code>enableEncryption()</code>, <code>load()</code> prints a warning in the serial monitor: see <a href="#toc_sec_warnings">Security Warnings</a>.
 - ESP32 only. The ESP8266 keeps the passwords as before.
 
