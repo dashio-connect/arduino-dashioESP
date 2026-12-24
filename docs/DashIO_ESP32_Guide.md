@@ -423,6 +423,26 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 
 <p>When you adjust the Knob on the <strong>Dash</strong> app, a message with the Knob value is sent your IoT device, which returns the Knob value into the Dial control, which you will see on the <strong>Dash</strong> app.</p>
 
+<h3 id="toc_tcp_sec">TCP Session Security</h3>
+
+<p><strong>New in 1.6.0.</strong> Without security, anything on your local network can connect to your IoT device over TCP and read or send its messages. TCP session security uses the same key exchange as BLE session security, and after it every message is encrypted, both ways. Before it, the IoT device answers only WHO. Call <code>setSecurity()</code> in <code>setup()</code>, before <code>wifi.begin()</code>:</p>
+
+<div><pre><code class="language-none">tcp_con.setCallback(&amp;processIncomingMessage);
+tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY);
+wifi.attachConnection(&amp;tcp_con);
+</code></pre></div>
+
+<p>Things to know:</p>
+
+- It needs a <strong>Dash</strong> app with TCP security. As with BLE, the IoT device tells the app, so nothing needs setting up in the app. If you turn it on or off for a device the app already knows, delete the device in the app and add it again.
+- A plain TCP tool (for example <code>nc</code>) gets only WHO answered.
+- Each TCP client has its own keys, so <code>maxTCPclients</code> clients can be connected at once, as before.
+- Only one <code>DashTCP</code> in a sketch can have security.
+- It adds about 14.5 KB of flash, or about 6.5 KB with BLE session security also on (they share their code), only to sketches that call <code>setSecurity()</code>, plus about 300 bytes of RAM for each TCP client allowed.
+- ESP32 only. The ESP8266's TCP works as before.
+
+<p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
+
 <h3 id="toc_10">MQTT Basics</h3>
 
 <p>Lastly, lets look at a MQTT connection. We also need the WiFi for MQTT.</p>

@@ -9,6 +9,8 @@
  * Security turned on here (see "Security" in the guide):
  * - BLE session security S1 (ble_con.setSecurity()): the Dash app and the device agree a key for each connection, the
  *   app sends passwords encrypted, and only an app that passes the key exchange can use the device over BLE.
+ * - TCP session security (tcp_con.setSecurity()): the same key exchange on the local network, then every message
+ *   encrypted, both ways. Before it, a TCP client gets only WHO answered.
  * - The WiFi and Dash passwords are kept encrypted in flash (dashProvision.enableEncryption()). Passwords a sketch
  *   stored before are encrypted at the first start. If you later build a sketch for this board without that call, it
  *   finds no passwords: set them again from the Dash app.
@@ -153,6 +155,7 @@ void setup() {
 
     tcp_con.setCallback(&processIncomingMessage);
     tcp_con.setPort(dashProvision.tcpPort); // As set from the app (5650 by default)
+    tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY); // S1, every message encrypted after the key exchange
     wifi.attachConnection(&tcp_con);
 
     wifi.begin(dashProvision.wifiSSID, dashProvision.wifiPassword);

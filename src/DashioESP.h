@@ -81,6 +81,16 @@
 // ---------------------------------------- TCP ----------------------------------------
 
 #ifndef CONFIG_IDF_TARGET_ESP32H2
+#ifdef ESP32
+class DashioTCP;
+// TCP session security (S3): set by DashioTCP::setSecurity() (DashioTCP_sec_ESP.cpp), so a sketch that doesn't call
+// it carries none of it
+struct DashTcpSecOps {
+    void (*run)(DashioTCP *tcp);                                    // run(): new clients, received messages
+    void (*send)(DashioTCP *tcp, int index, const String& message); // Encrypted once the client is authenticated
+};
+#endif
+
 struct TCPclient {
     WiFiClient client;
     MessageData data = MessageData(TCP_CONN);
@@ -95,6 +105,17 @@ private:
     bool checkTCP(int index);
     void (*processTCPmessageCallback)(MessageData *messageData) = nullptr;
     void processConfig(uint16_t index, const String& _dashboardID);
+#ifdef ESP32
+    // TCP session security (setSecurity()): with it on, run() is secOps->run and every send goes to secOps->send.
+    // All of it is in DashioTCP_sec_ESP.cpp
+    const DashTcpSecOps *secOps = nullptr;
+    static void secRun(DashioTCP *tcp);
+    static void secSend(DashioTCP *tcp, int index, const String& message);
+    void secHandle(int index, MessageData *message);
+    void secHandleMessage(int index, MessageData *message);
+    bool secSendRaw(int index, const char *data, size_t len);
+    void secDropClient(int index);
+#endif
 
 public:
     DashioDevice *dashioDevice = nullptr;
@@ -113,6 +134,13 @@ public:
     void run();
     
     void end();
+#ifdef ESP32
+    // New in 1.6.0. TCP session security (S3 on TCP): the Dash app and the device agree a key for each connection,
+    // as BLE's S1 does, and every message after that is encrypted, both ways. Before it, only WHO is answered. Call
+    // before WiFi connects with DASH_SEC_ENCRYPT_ONLY. Needs a Dash app with TCP security. One DashioTCP in a sketch can
+    // have it. Adds flash only to sketches that call it.
+    void setSecurity(DashSecurityLevel level);
+#endif
 };
 
 // ---------------------------------------- MQTT ---------------------------------------

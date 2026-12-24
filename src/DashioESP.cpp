@@ -335,6 +335,12 @@ void DashioTCP::sendMessage(const String& message, uint8_t index) {
     if (index < maxTCPclients) {
         WiFiClient *clientPtr = &tcpClients[index].client;
         if (clientPtr->connected()) {
+#ifdef ESP32
+            if (secOps != nullptr) {
+                secOps->send(this, index, message);
+                return;
+            }
+#endif
             if (clientPtr->print(message) < message.length()) {
                 // The client isn't taking data (e.g. the phone left the WiFi without closing the connection), so the write
                 // timed out. Drop the client, otherwise every later send to it blocks loop() for the same timeout.
@@ -454,6 +460,12 @@ bool DashioTCP::checkTCP(int index) {
 }
 
 void DashioTCP::run() {
+#ifdef ESP32
+    if (secOps != nullptr) {
+        secOps->run(this);
+        return;
+    }
+#endif
     WiFiClient newClient = wifiServer.accept();
     if (newClient) {
         bool placed = false;
