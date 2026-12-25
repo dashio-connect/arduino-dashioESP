@@ -56,6 +56,7 @@ Requires **Dashio** 1.3.0 or later.
 - New, ESP32: device certificates. *DashioMQTT::enableCertificates(dashProvision)*: the device logs in to the **dash** server with its owner's password once, asks the server to sign a certificate for a key it makes (*DATA CRT SVR_CSR*), then logs in with the certificate on port 8885 and erases the Dash password. It renews the certificate in its last year (they last 5), and a new Dash login from the app starts again with a new key. The key and certificate are kept encrypted in flash, under the device's key. The **Dash** app can read the certificate state (*REQUEST INFO*); setting one up from the app gets ERR 20 for now. *enableCertificates()* without *dashProvision* for a password written into the sketch, with a warning that it stays in the firmware. Off unless the sketch calls it; about 36 KB of flash when it does. A sketch without it gets a warning that the login uses the password, and is 100 to 150 bytes bigger for the hooks. See *Device Certificates* in the ESP32 guide.
 - Firmware updates and device certificates can both be on: the features that take *DATA* messages now pass on to each other, whichever was turned on first.
 - New example *DashIO_ESP32_Certificates*: BLE provisioning and MQTT logging in with a device certificate.
+- ESP32 guide, *Boards*: on an ESP32-S3, C3 or C6 using its own USB port for *Serial*, *Serial.setTxTimeoutMs(0)* stops a sketch that prints a lot from slowing down while no serial monitor is open.
 
 ### 1.5.0 (unreleased)
 
