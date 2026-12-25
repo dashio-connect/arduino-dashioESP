@@ -31,6 +31,7 @@
 
 #ifdef ESP32
 #include "DashioServerUpload.h"
+#include "DashioStoreAndForward.h"
 #include "DashioControls.h"
 
 // Only linked into a sketch that calls enableLayoutUpload(): DashioMQTT reaches it through layoutUpload. One upload at a
@@ -55,63 +56,22 @@ bool handleLayoutUpload(DashioMQTT *mqtt, MessageData *message) {
     return true;
 }
 
-// Store and forward (enableStoreAndForward(), which includes the layout upload). At each login the device asks the
-// server to hold the app's commands while it's away (STE SAF, after WHO: the server remembers it, so it takes effect
-// from the next login), and the server sends the held commands after WHO, then SAF END. safEnded tells the sketch
-// they've all been to its callback, or that none came in 5 s (the first login, SaF switched off for the device, an
-// older server). If the server asked for the layout first, safEnded waits for the upload, so a sketch that
-// disconnects on it doesn't cut the upload off. Login is seen in run() as state becoming subscribed: run() calls
+// Store and forward (enableStoreAndForward(), which includes the layout upload): DashStoreAndForward (Dashio) says
+// when to send STE SAF and when safEnded is due. Login is seen in run() as state becoming subscribed: run() calls
 // this before it takes a message, so before the session's first message is handled
-const uint32_t SAF_END_TIMEOUT_MS = 5000;
-
-struct StoreAndForward {
-    MQTTstate lastState = notReady;
-    bool waiting = false; // For SAF END
-    bool endHeld = false; // SAF END came during the layout upload
-    uint32_t loginMs = 0;
-};
-StoreAndForward saf;
-
-void endStoreAndForward(DashioMQTT *mqtt, bool timedOut) {
-    saf.waiting = false;
-    saf.endHeld = false;
-    Serial.println(timedOut ? F("Store and forward: no SAF END from the Dash server") : F("Store and forward: held messages done"));
-    mqtt->dashioDevice->onStatusCallback(safEnded);
-}
+DashStoreAndForward saf;
 
 bool handleStoreAndForward(DashioMQTT *mqtt, MessageData *message) {
     if (message != nullptr) {
-        if ((message->control == storeAndForward) && (message->idStr == SAF_END_ID) && saf.waiting && !saf.endHeld) {
-            if (upload.busy()) {
-                saf.endHeld = true;
-            } else {
-                endStoreAndForward(mqtt, false);
-            }
-            return false; // SAF END still reaches the sketch's callback, as before
-        }
-        return handleLayoutUpload(mqtt, message);
+        DashStoreAndForward::report(mqtt->dashioDevice, saf.received(message, upload.busy()));
+        return handleLayoutUpload(mqtt, message); // SAF END isn't taken: it still reaches the sketch's callback
     }
-
-    MQTTstate state = mqtt->state;
-    if ((state == subscribed) && (saf.lastState != subscribed)) { // Logged in: WHO has gone
-        String ste((char *)0);
-        ste += DELIM;
-        ste += mqtt->dashioDevice->deviceID;
-        ste += F("\tSTE\tSAF\n");
+    String ste((char *)0);
+    DashSafEvent event = saf.tick(mqtt->dashioDevice, mqtt->state == subscribed, upload.busy(), millis(), ste);
+    if (ste.length() > 0) {
         mqtt->sendMessage(ste, announce_topic);
-        saf.waiting = true;
-        saf.endHeld = false;
-        saf.loginMs = millis();
-    } else if (state != subscribed) {
-        saf.waiting = false; // The connection dropped: the next login starts again
-        saf.endHeld = false;
     }
-    saf.lastState = state;
-    if (saf.endHeld && !upload.busy()) {
-        endStoreAndForward(mqtt, false);
-    } else if (saf.waiting && !saf.endHeld && ((millis() - saf.loginMs) > SAF_END_TIMEOUT_MS)) {
-        endStoreAndForward(mqtt, true);
-    }
+    DashStoreAndForward::report(mqtt->dashioDevice, event);
     return handleLayoutUpload(mqtt, nullptr);
 }
 } // namespace

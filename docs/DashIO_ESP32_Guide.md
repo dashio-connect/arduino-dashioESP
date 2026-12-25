@@ -359,7 +359,7 @@ ble_con.begin();
 
 <p>On most ESP32 boards GPIO 0 is also wired to the USB serial chip, and a serial monitor that drives DTR holds it low. With <code>holdToFactoryReset</code> on, that looks like a held button: use another pin, or a serial monitor that leaves DTR alone.</p>
 
-<p>It adds about 3 KB of flash (about 5.5 KB in a sketch that doesn't already use <code>pinMode()</code>), and only to sketches that call <code>enableButton()</code>.</p>
+<p>It adds about 3 KB of flash (on the original ESP32, about 5.8 KB in a sketch that doesn't already use <code>pinMode()</code>), and only to sketches that call <code>enableButton()</code>.</p>
 
 <h3 id="toc_9">TCP Basics</h3>
 
