@@ -876,6 +876,12 @@ void DashioMQTT::doBegin() {
         dashSecurityWarning(warned, "DashIO: the MQTT server's certificate isn't checked. Call mqtt_con.enableCertCheck() to check it (see the guide)");
 #endif
     }
+#if defined(ESP32) && !defined(CONFIG_IDF_TARGET_ESP32H2)
+    if ((certOps == nullptr) && (strcmp(mqttHost, DASH_SERVER) == 0)) {
+        static bool warnedCert = false;
+        dashSecurityWarning(warnedCert, "DashIO: the Dash server login uses your password. Call mqtt_con.enableCertificates(dashProvision) to log in with a certificate instead (see the guide)");
+    }
+#endif
 
 #ifdef ESP32
     if (dashData != nullptr) {
@@ -983,7 +989,21 @@ void DashioMQTT::hostConnect() {
     char clientID[idLen];
     dashioDevice->deviceID.toCharArray(clientID, idLen);
 */
-    if (mqttClient.connect(dashioDevice->deviceID.c_str(), username, password, false)) { // skip = false is the default. Used in order to establish and verify TLS connections manually before giving control to the MQTT client
+    const char *clientID = dashioDevice->deviceID.c_str();
+    const char *user = username;
+    const char *pass = password;
+#ifdef ESP32
+    if (certOps != nullptr) { // Certificates: the certificate on 8885 (clientID d-<deviceID>, no login), or the password
+        certOps->connecting(this, clientID, user, pass);
+    }
+#endif
+    bool connected = mqttClient.connect(clientID, user, pass, false); // skip = false is the default. Used in order to establish and verify TLS connections manually before giving control to the MQTT client
+#ifdef ESP32
+    if (certOps != nullptr) {
+        certOps->connected(this, connected);
+    }
+#endif
+    if (connected) {
         if (printMessages) {
             Serial.println(F("connected"));
         }
@@ -1002,6 +1022,11 @@ void DashioMQTT::hostConnect() {
 
 void DashioMQTT::checkConnection() {
     // Check and connect MQTT as necessary
+#ifdef ESP32
+    if (certOps != nullptr) {
+        certOps->tick(this); // Once a second, on the task that owns mqttClient
+    }
+#endif
     if (WiFi.status() == WL_CONNECTED) {
         if (state == disconnected) {
             if (mqttConnectCount == 0) {
@@ -1319,7 +1344,7 @@ void DashioMQTT::setTLSBufferSizes(int recvBytes, int xmitBytes) {
 
 #ifdef ESP32
 const DashS2Ops *dashS2 = nullptr; // S2: set by dashEnableS2() (DashioS2ESP.cpp)
-const DashDataOps *dashData = nullptr; // Firmware updates: set by dashEnableFirmwareUpdates() (DashioFirmwareESP.cpp)
+const DashDataOps *dashData = nullptr; // Firmware updates and certificates: set by dashEnableFirmwareUpdates() (DashioFirmwareESP.cpp) and enableCertificates() (DashioCertESP.cpp)
 
 void dashSecurityWarning(bool &warned, const char *text) {
     if (!warned && DashioDevice::securityWarnings) {

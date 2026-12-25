@@ -113,7 +113,8 @@ extern "C" bool verifyRollbackLater();
     const __attribute__((section(".rodata_custom_desc"))) DashFirmwareDesc dashFirmwareDesc = {DASH_FW_DESC_MAGIC, _manuID, _modelID, _fwVersion, _name}; \
     extern "C" bool verifyRollbackLater() { return true; }
 
-// Set by dashEnableFirmwareUpdates() (DashioFirmwareESP.cpp), so a sketch without it carries none of it
+// Set by dashEnableFirmwareUpdates() (DashioFirmwareESP.cpp) and DashioMQTT::enableCertificates() (DashioCertESP.cpp),
+// so a sketch without either carries none of it
 class DashioMQTT;
 struct DashDataOps {
     // Every received message (it shows the connection works, so new firmware is kept): true if the library took it
@@ -122,8 +123,19 @@ struct DashDataOps {
     void (*proved)(ConnectionType type); // A connection works without a message: an MQTT login, a BLE key exchange
     void (*mqttBegin)(DashioMQTT *mqtt); // Before the MQTT client first starts
 };
+// The features that take DATA messages (firmware updates, certificates) each put their ops here and pass on to the
+// ops that were here before (dashDataNext in each), so either can be turned on first
 extern const DashDataOps *dashData;
 void dashEnableFirmwareUpdates();
+
+class DashioProvision;
+// Set by DashioMQTT::enableCertificates() (DashioCertESP.cpp), all called on the task that owns the MQTT client
+struct DashCertOps {
+    // Before each connect: the TLS client, host and port for the login, and its client ID, username and password
+    void (*connecting)(DashioMQTT *mqtt, const char *&clientID, const char *&user, const char *&pass);
+    void (*connected)(DashioMQTT *mqtt, bool ok); // After each connect: whether it worked
+    void (*tick)(DashioMQTT *mqtt);               // Once a second
+};
 #endif
 
 // ---------------------------------------- TCP ----------------------------------------
@@ -236,6 +248,10 @@ private:
     friend void dashEnableS2();
     static void dataMqttBegin(DashioMQTT *mqtt); // Firmware updates (DashioFirmwareESP.cpp), reached through dashData
     friend void dashEnableFirmwareUpdates();
+    // Set by enableCertificates() (DashioCertESP.cpp): chooses each connection's login (the certificate on 8885 or
+    // the password on 8883), hears whether it worked, and runs the certificate's timers once a second
+    const DashCertOps *certOps = nullptr;
+    friend struct DashCertAccess;
 #endif
     MQTTClient mqttClient;
     unsigned long lastSentMessageTime;
@@ -335,6 +351,21 @@ public:
     // controls' states then, so the server keeps them, and a device that connects now and then can disconnect.
     // Includes enableLayoutUpload(). Call in setup(), before wifi.begin()
     void enableStoreAndForward();
+#ifndef CONFIG_IDF_TARGET_ESP32H2
+    // New in 1.6.0. Device certificate login: the device logs in to the Dash server with its own certificate instead
+    // of its owner's password. It logs in with the password the first time, asks the server for a certificate for a
+    // key it makes and keeps (sealed under the device's key, as enableEncryption()'s passwords), then logs in on port
+    // 8885 with that. Once the certificate has worked the Dash password is erased, and the certificate is renewed by
+    // itself in its last year (it lasts 5). The server is always checked (as enableCertCheck(), and the DashIO Server
+    // CA on 8885), and the clock is set from the server (enableServerClock()). Pass dashProvision when the Dash login
+    // comes from provisioning: the password is erased there, and a new Dash login from the app starts again. Call in
+    // setup(), after dashProvision.load() and before wifi.begin(). Only for the Dash server, and one DashioMQTT in a
+    // sketch. About 36 KB of flash (mbedTLS's key and certificate code), only in sketches that call it. See the guide
+    void enableCertificates(DashioProvision &provision);
+    // The same, for a Dash password written into the sketch (mqtt_con.setup(MQTT_USER, MQTT_PASSWORD)): it's never
+    // used once the certificate works, but it stays in the firmware, and a warning says so
+    void enableCertificates();
+#endif
 #endif
 #ifdef ESP8266
     // TLS session resumption across deep sleep. Set before WiFi connects; the session must stay in memory (global or static).

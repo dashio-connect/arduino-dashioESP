@@ -41,6 +41,7 @@ void dashSecurityWarning(bool &warned, const char *text); // DashioESP.cpp (decl
 
 #ifdef ESP32
 String (*DashioProvision::settingHook)(MessageData *messageData) = nullptr;
+void (*DashioProvision::dashLoginHook)() = nullptr;
 #endif
 
 // Everything the device has stored (dashFactoryReset())
@@ -163,6 +164,11 @@ void DashioProvision::processMessage(MessageData *messageData) {
         COPY_FIELD(dashUserName, messageData->idStr);
         COPY_FIELD(dashPassword, messageData->payloadStr);
         save();
+#ifdef ESP32
+        if (dashLoginHook != nullptr) {
+            dashLoginHook(); // Certificates: back to the password login
+        }
+#endif
         Serial.print(F("Updated Dash username: "));
         Serial.println(dashUserName);
         Serial.print(F("Updated Dash Password: "));

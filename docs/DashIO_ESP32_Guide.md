@@ -639,6 +639,41 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 
 <p>If your sketch runs without the check on purpose (for example, with a test broker), turn the warning off: see <a href="#toc_sec_warnings">Security Warnings</a>.</p>
 
+<h3 id="toc_dev_cert">Device Certificates</h3>
+
+<p><strong>New in 1.6.0.</strong> Normally the IoT device logs in to the <strong>Dash</strong> server with your Dash username and password, kept on the device. With a certificate, it logs in with an identity of its own instead, and your password is erased from it. A lost, sold or opened device then holds no account password, and you can cut off that one device by revoking its certificate, without changing your password. Call <code>enableCertificates()</code> in <code>setup()</code>, after <code>dashProvision.load()</code> and before <code>wifi.begin()</code>:</p>
+
+<div><pre><code class="language-none">mqtt_con.setup(dashProvision.dashUserName, dashProvision.dashPassword);
+mqtt_con.enableCertificates(dashProvision);
+</code></pre></div>
+
+<p>Then the library does the rest:</p>
+
+1. The first login is with your Dash username and password, as before.
+2. The IoT device makes a key (an ECC P-256 key: about 0.3 s on an original ESP32) and asks the server to sign a certificate for it. The server signs it at once if the device is on your account.
+3. The IoT device logs in again with its certificate, on port 8885. Once that works, it erases the Dash password from its flash and memory, and from then on logs in only with the certificate.
+4. Certificates last 5 years. In the last year the IoT device asks for a new one, for a new key, at most once a day. If the server refuses the new one, the device goes back to the old one.
+
+<p>The serial monitor shows each step (<code>Certificate: asking the Dash server for one</code>, <code>Certificate login works: the Dash password is erased</code>). The example <strong>DashIO_ESP32_Certificates</strong> shows it with BLE provisioning.</p>
+
+<p>Things to know:</p>
+
+- A new Dash login from the <strong>Dash</strong> app (provisioning) starts again: the key and certificate are deleted, the device logs in with the new password, and gets a certificate for a new key. A factory reset (<code>dashFactoryReset()</code>, see <a href="#toc_prov_reset">Reset and Factory Reset</a>) erases them too.
+- The key and certificate are kept in the ESP32's flash, encrypted under the device's own random key (the same one <a href="#toc_prov_encrypt">Keeping the Passwords Encrypted</a> uses), whether or not the sketch calls <code>enableEncryption()</code>. That stops casual reads of the flash, not a full copy of it: only the ESP32's flash encryption stops that.
+- The server is always checked: the password login against ISRG Root X1 (as <a href="#toc_mqtt_cert">Checking the Server's Certificate</a>) and the certificate login against the DashIO Server CA, built in. <code>enableCertificates()</code> also sets the clock from the server at each login (as <a href="#toc_mqtt_clock">Setting the Clock from the Dash Server</a>), to know when to renew. You don't need to call either yourself.
+- If a new certificate can't log in, the device uses the password for an hour, then tries again. Once the certificate has worked, the device never goes back to the password: if the server refuses it (it was revoked, or has expired), the device keeps trying, waiting longer each time up to an hour, and after 3 tries the serial monitor says so. Send the Dash login from the app again to give it a new certificate.
+- The server refuses to sign a certificate (<code>Certificate: the Dash server didn't sign the request (410)</code>) when the device isn't on the account it logs in with, or its device ID is on more than one account. Remove it from the other accounts, then restart the device.
+- If your sketch has the Dash password written into it (<code>mqtt_con.setup(MQTT_USER, MQTT_PASSWORD)</code>), call <code>enableCertificates()</code> without <code>dashProvision</code>. The certificate works the same, and the password is never used once it has, but it can't be erased from the firmware, and a warning says so. Use provisioning for the Dash login to have it erased.
+- Only for the <strong>Dash</strong> server: with <code>mqttHost</code> set to another broker, the device logs in with the password, and the serial monitor says so. One <code>DashMQTT</code> in a sketch can use certificates.
+- The <strong>Dash</strong> app can read the device's certificate state over any connection (BLE, TCP or MQTT). Setting up a certificate from the app isn't supported yet: the device asks the server itself.
+- It adds about 36 KB of flash (the key and certificate code), and only to sketches that call <code>enableCertificates()</code>. The incoming message buffer is raised to 1536 bytes (see <a href="#toc_mqtt_buffer">MQTT Incoming Message Buffer</a>) to take the server's certificate, so the free heap with MQTT connected is about 1 KB lower; the login on 8885 needs no more heap than the password login (tested on an original ESP32).
+- ESP32 only. The ESP8266 logs in with the password, as before.
+
+<p>Without <code>enableCertificates()</code>, the IoT device logs in with your password as in earlier versions, and prints this warning in the serial monitor once after it starts:</p>
+
+<div><pre><code class="language-none">DashIO: the Dash server login uses your password. Call mqtt_con.enableCertificates(dashProvision) to log in with a certificate instead (see the guide)
+</code></pre></div>
+
 <h3 id="toc_mqtt_buffer">MQTT Incoming Message Buffer</h3>
 
 <p>Incoming MQTT messages are held in a buffer until they are processed. It defaults to 512 bytes, which is enough for normal control messages. If your IoT device receives large messages, or several messages that arrive close together, you can make the buffer bigger by setting <code>DashMQTT::incomingBufferSize</code> in <code>setup()</code>, before the WiFi connects:</p>
@@ -818,6 +853,7 @@ tcp_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY);
 DashIO: TCP security is off. Call tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)
 DashIO: the WiFi and Dash passwords are stored unencrypted. Call dashProvision.enableEncryption() before load() to encrypt them (see the guide)
 DashIO: the MQTT server's certificate isn't checked. Call mqtt_con.enableCertCheck() to check it (see the guide)
+DashIO: the Dash server login uses your password. Call mqtt_con.enableCertificates(dashProvision) to log in with a certificate instead (see the guide)
 </code></pre></div>
 
 <p>With BLE or TCP session security at S1, the IoT device recommends S2 instead:</p>
@@ -825,7 +861,7 @@ DashIO: the MQTT server's certificate isn't checked. Call mqtt_con.enableCertChe
 <div><pre><code class="language-none">DashIO: BLE uses the built-in key (S1). Call ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY) for a key of its own from the Dash server (S2, see the guide)
 </code></pre></div>
 
-<p>The warnings name the objects as the examples do (<code>ble_con</code>, <code>tcp_con</code>, <code>mqtt_con</code>, <code>dashProvision</code>): use your own names. The sections above say what each feature does and costs: <a href="#toc_ble_sec">BLE Session Security</a>, <a href="#toc_tcp_sec">TCP Session Security</a>, <a href="#toc_mqtt_cert">Checking the Server's Certificate</a>, <a href="#toc_s2">Per-Device Keys (S2)</a> and <a href="#toc_prov_encrypt">Keeping the Passwords Encrypted</a>.</p>
+<p>The warnings name the objects as the examples do (<code>ble_con</code>, <code>tcp_con</code>, <code>mqtt_con</code>, <code>dashProvision</code>): use your own names. The sections above say what each feature does and costs: <a href="#toc_ble_sec">BLE Session Security</a>, <a href="#toc_tcp_sec">TCP Session Security</a>, <a href="#toc_mqtt_cert">Checking the Server's Certificate</a>, <a href="#toc_dev_cert">Device Certificates</a>, <a href="#toc_s2">Per-Device Keys (S2)</a> and <a href="#toc_prov_encrypt">Keeping the Passwords Encrypted</a>.</p>
 
 <p>If your sketch leaves a feature off on purpose (a test rig, or the serial port wired to other equipment), turn the warnings off in <code>setup()</code>, before anything starts:</p>
 

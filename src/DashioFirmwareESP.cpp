@@ -315,6 +315,28 @@ bool dataMessage(MessageData *message, void *connection) {
     return true;
 }
 
+// What was in dashData and MessageData::dataFieldHook before these (certificates, if turned on first): passed on to
+const DashDataOps *dashDataNext = nullptr;
+void (*dataFieldNext)(MessageData *message, int chr) = nullptr;
+
+bool chainedMessage(MessageData *message, void *connection) {
+    return dataMessage(message, connection) || ((dashDataNext != nullptr) && dashDataNext->message(message, connection));
+}
+
+void chainedProved(ConnectionType type) {
+    connectionProved(type);
+    if (dashDataNext != nullptr) {
+        dashDataNext->proved(type);
+    }
+}
+
+void chainedField(MessageData *message, int chr) { // Each takes only its own DATA messages' fields
+    DashDataReceiver::dataField(message, chr);
+    if (dataFieldNext != nullptr) {
+        dataFieldNext(message, chr);
+    }
+}
+
 } // namespace
 
 #ifndef CONFIG_IDF_TARGET_ESP32H2
@@ -329,22 +351,27 @@ void DashioMQTT::dataMqttBegin(DashioMQTT *_mqtt) {
         _mqtt->mqttClient.~MQTTClient();
         new (&_mqtt->mqttClient) MQTTClient(MQTT_READ_BUFFER, MQTT_WRITE_BUFFER);
     }
+    if ((dashDataNext != nullptr) && (dashDataNext->mqttBegin != nullptr)) {
+        dashDataNext->mqttBegin(_mqtt);
+    }
 }
 #endif
 
 void dashEnableFirmwareUpdates() {
 #ifndef CONFIG_IDF_TARGET_ESP32H2
-    static const DashDataOps ops = {dataMessage, connectionProved, DashioMQTT::dataMqttBegin}; // Constant: no start-up code
+    static const DashDataOps ops = {chainedMessage, chainedProved, DashioMQTT::dataMqttBegin}; // Constant: no start-up code
 #else
-    static const DashDataOps ops = {dataMessage, connectionProved, nullptr};
+    static const DashDataOps ops = {chainedMessage, chainedProved, nullptr};
 #endif
-    if (dashData != nullptr) {
+    if (receiver != nullptr) {
         return;
     }
     receiver = new DashDataReceiver();
+    dashDataNext = dashData;
     dashData = &ops;
     MessageData::controlHook = dashLibraryControl;
-    MessageData::dataFieldHook = DashDataReceiver::dataField;
+    dataFieldNext = MessageData::dataFieldHook;
+    MessageData::dataFieldHook = chainedField;
     MessageData::loadHook = MessageData::loadNow;
 
     const DashFirmwareDesc *desc = runningDesc();

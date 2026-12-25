@@ -102,6 +102,9 @@ public:
     // (a setting's value when the menu opens, or that it was set), or nothing. Not for sketches
 #ifdef ESP32
     static String (*settingHook)(MessageData *messageData);
+    // A new Dash login from the app (DASHIO), after it's saved: set by mqtt_con.enableCertificates(dashProvision), so
+    // the device starts again on the password, with a new key. Not for sketches
+    static void (*dashLoginHook)();
 #endif
     void setTCPport(const String &portStr);
 #ifdef ESP32
