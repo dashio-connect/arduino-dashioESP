@@ -44,8 +44,8 @@ bool handleLayoutUpload(DashioMQTT *mqtt, MessageData *message) {
         reply = upload.tick(millis());
     } else if ((message->control == config) && (message->idStr == DASH_SERVER_ID)) { // CFG DASH <columns>
         reply = upload.start(mqtt->dashioDevice, message->payloadStr, millis());
-    } else if (message->control == dataTransfer) { // DATA CFG SVR_ACK|SVR_NACK (DATA isn't the sketch's)
-        reply = upload.reply(message, millis());
+    } else if ((message->control == dataTransfer) && (message->idStr == "CFG")) { // DATA CFG SVR_ACK|SVR_NACK
+        reply = upload.reply(message, millis()); // Other DATA (e.g. a firmware update's) goes on
     } else {
         return false;
     }

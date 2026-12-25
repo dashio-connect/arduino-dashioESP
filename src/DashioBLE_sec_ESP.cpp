@@ -171,6 +171,9 @@ void DashioBLE::secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypt
         }
         bool verified = dashVerifyTag(session, securityLevel, message->payloadStr);
         authState = verified ? BLE_AUTHENTICATED : BLE_NOT_AUTH;
+        if (verified && (dashData != nullptr)) {
+            dashData->proved(BLE_CONN); // An app reached the device: new firmware is kept
+        }
         ble->sendTo(index, device->getSecurityMessage(SEC_TAG_ID, verified ? SEC_SUCCESS : SEC_FAIL));
         if (printMessages) {
             Serial.println(verified ? F("BLE: authenticated") : F("BLE: tag not verified"));
@@ -213,6 +216,8 @@ void DashioBLE::secHandle(DashioBLE *ble, MessageData *message, bool fromEncrypt
         }
         if ((message->control == config) && (device->configC64Str != nullptr)) {
             ble->sendTo(index, layoutMessage(device, message->idStr)); // Only to the app that asked
+        } else if ((dashData != nullptr) && dashData->message(message, ble)) {
+            // A firmware update's (every message also shows the connection works)
         } else if (ble->processBLEmessageCallback != nullptr) {
             dashS2CheckProvisioning(message);
             ble->processBLEmessageCallback(message);

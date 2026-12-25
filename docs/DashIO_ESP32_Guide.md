@@ -768,6 +768,34 @@ void sendMessage(ConnectionType connectionType, const String& message) {
 
 <img src="https://dashio.io/wp-content/uploads/2022/09/attention_44_yellow.png" width="20"> <strong>Troubleshooting:</strong> When you have debugged your code, make sure to set your debug level back to **None** to minimise any effects of the debug mechanism on you code performance.
 
+<h3 id="toc_ota">Firmware Updates from the Dash App</h3>
+
+<p><strong>New in 1.6.0.</strong> The <strong>Dash</strong> app can update your device's firmware: it sends the new firmware (the sketch's <code>.bin</code> file) over BLE, TCP or MQTT, or tells the device to fetch a version you've uploaded to the <strong>Dash</strong> server. Two lines turn it on. First, at file scope (outside any function), describe the firmware:</p>
+
+<div><pre><code class="language-none">DASH_FIRMWARE_DESC("MyCompany", "Thermostat1", "1.0.0", "Thermostat");
+</code></pre></div>
+
+<p>The four texts are the manufacturer ID (up to 15 characters), the model ID (up to 31), the firmware version (up to 31) and the product name (up to 31). The device only takes new firmware with the same manufacturer and model IDs, and not the version it's already running (an older version is fine, to go back). Change the version for each release.</p>
+
+<p>Then, in <code>setup()</code>, before the connections' <code>begin()</code>:</p>
+
+<div><pre><code class="language-none">dashEnableFirmwareUpdates();
+</code></pre></div>
+
+<p>That's all. Build the new version with <strong>Sketch &gt; Export Compiled Binary</strong>, and send the <code>.bin</code> file (not the <code>merged</code> one) from the app. The serial monitor shows the firmware's identity at start-up, each step of an update, and <code>Firmware update: written, restarting in 2 s</code> at the end.</p>
+
+<p>Things to know:</p>
+
+- After an update the device restarts by itself, about 2 seconds after the last piece is written. Just before that, the status callback (<code>dashDevice.setStatusCallback()</code>) gets <code>firmwareUpdated</code>, so your sketch can save what it needs or turn outputs off.
+- **New firmware must prove itself.** After the restart, the new firmware has 30 minutes to make one working connection: a message from the app over BLE or TCP, or a login to the <strong>Dash</strong> server over MQTT. Then it's kept (<code>Firmware update: version ... verified over ...</code>). If no connection works in that time, or the device restarts first (a crash, a power cut), it goes back to the previous firmware by itself. So a version that can't connect doesn't leave the device out of reach.
+- That check is why both lines go together. <code>DASH_FIRMWARE_DESC</code> stops the ESP32 core from accepting new firmware at start-up, and <code>dashEnableFirmwareUpdates()</code> accepts it once a connection works. A sketch with the first line and not the second would go back after any update (even one from ArduinoOTA) at its next restart. Without <code>DASH_FIRMWARE_DESC</code>, <code>dashEnableFirmwareUpdates()</code> says so in the serial monitor, and updates are refused.
+- The partition scheme needs room for two copies of the sketch: the default scheme or <strong>Minimal SPIFFS</strong>, not <strong>Huge APP</strong> (see <a href="#toc_partition">Partition Scheme</a>). With Huge APP an update is refused, and the serial monitor says why.
+- An update is checked piece by piece (3000 bytes each), and a damaged or missing piece is asked for again. A 1.3 MB sketch took about 1.5 minutes over TCP on an original ESP32. One update runs at a time: another connection that tries to start one is refused.
+- Session security applies as usual: with <code>setSecurity()</code>, only an app that has passed the key exchange can update the device.
+- It adds about 15 KB of flash and, while an update runs, about 4 KB of RAM, and only to sketches that call <code>dashEnableFirmwareUpdates()</code>. With MQTT it also gives the MQTT client a bigger receive buffer (about 2.5 KB more RAM), as a piece fetched from the server is about 4 KB.
+- A sketch that doesn't call it carries none of that code, only about 300 bytes (550 with session security) for the connections to pass messages on.
+- ESP32 only.
+
 This is just the beginning and there is a lot more we can do. Take a look at the examples in the library to see more details.
 
 <h2 id="toc_12">Layout Configuration</h2>

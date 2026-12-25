@@ -156,6 +156,9 @@ void DashioTCP::secSend(DashioTCP *tcp, int index, const String& message) {
 
 // WHO, or a message decrypted from an ENC (CONNECT, SEC and ENC never come encrypted)
 void DashioTCP::secHandleMessage(int index, MessageData *message) {
+    if ((dashData != nullptr) && dashData->message(message, this)) {
+        return; // A firmware update's (every message also shows the connection works)
+    }
     switch (message->control) {
     case who:
         sendMessage(dashioDevice->getWhoMessage(dashReportedLevel(securityLevel)), index);
@@ -242,10 +245,10 @@ void DashioTCP::secHandle(int index, MessageData *message) {
             break;
         }
         MessageData decrypted(TCP_CONN);
+        decrypted.connectionHandle = index; // Before parsing: a data chunk is checked against its sender as it comes
         bool received = parseDecrypted(plain, decrypted);
         wipe(plain);
         if (received) {
-            decrypted.connectionHandle = index;
             if (printMessages) { // By type only: it may hold a password
                 Serial.print(F("**** TCP Received (ENC) **** "));
                 Serial.println(decryptedControl.c_str());

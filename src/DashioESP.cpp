@@ -438,6 +438,9 @@ void DashioTCP::processConfig(uint16_t index, const String& _dashboardID) {
 bool DashioTCP::checkTCP(int index) {
     TCPclient *tcpClientPtr = &tcpClients[index];
     if (tcpClientPtr->client.connected()) {
+#ifdef ESP32
+        tcpClientPtr->data.connectionHandle = index; // Before parsing: a data chunk is checked against its sender as it comes
+#endif
         while (tcpClientPtr->client.available()>0) {
             char c = tcpClientPtr->client.read();
             if (tcpClientPtr->data.processChar(c)) {
@@ -446,6 +449,11 @@ bool DashioTCP::checkTCP(int index) {
                 if (printMessages) {
                     Serial.println(tcpClientPtr->data.getReceivedMessageForPrint(dashioDevice->getControlTypeStr(tcpClientPtr->data.control)));
                 }
+#ifdef ESP32
+                if ((dashData != nullptr) && dashData->message(&tcpClientPtr->data, this)) {
+                    continue; // A firmware update's
+                }
+#endif
                 
                 switch (tcpClientPtr->data.control) {
                 case who:
@@ -479,6 +487,9 @@ bool DashioTCP::checkTCP(int index) {
 
 void DashioTCP::run() {
 #ifdef ESP32
+    if (dashData != nullptr) {
+        dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
+    }
     if (secOps != nullptr) {
         secOps->run(this);
         return;
@@ -866,6 +877,11 @@ void DashioMQTT::doBegin() {
 #endif
     }
 
+#ifdef ESP32
+    if (dashData != nullptr) {
+        dashData->mqttBegin(this); // Firmware updates: a receive buffer that takes a chunk
+    }
+#endif
     mqttClient.onMessageAdvanced(messageReceivedMQTTCallback);
     mqttClient.setOptions(keepAliveS, true, mqttTimeoutMs);  // keep alive, clean session, timeout
     mqttClient.begin(mqttHost, mqttPort, wifiClient);
@@ -888,6 +904,9 @@ void DashioMQTT::onConnected() {
 #ifdef ESP32
     if (dashS2 != nullptr) { // S2: a new or unconfirmed key goes to the server, which echoes it once stored
         dashS2->login(this);
+    }
+    if (dashData != nullptr) {
+        dashData->proved(MQTT_CONN); // Logged in to the server: new firmware is kept
     }
     if (serverClock != nullptr) {
         serverClock(this, nullptr); // Ask for the time: the clock isn't battery backed
@@ -1137,6 +1156,9 @@ void DashioMQTT::handleMessage(MessageData *message) {
     if ((layoutUpload != nullptr) && layoutUpload(this, message)) {
         return; // CFG DASH, or the server's reply to a piece of the layout
     }
+    if ((dashData != nullptr) && dashData->message(message, this)) {
+        return; // A firmware update's
+    }
 #endif
 
     switch (message->control) {
@@ -1206,6 +1228,9 @@ void DashioMQTT::sendServerConfig() {
 
 void DashioMQTT::run() {
 #ifdef ESP32
+    if (dashData != nullptr) {
+        dashData->message(nullptr, this);
+    }
     if (layoutUpload != nullptr) {
         layoutUpload(this, nullptr); // A piece of the layout sent again if the server hasn't replied
     }
@@ -1294,6 +1319,7 @@ void DashioMQTT::setTLSBufferSizes(int recvBytes, int xmitBytes) {
 
 #ifdef ESP32
 const DashS2Ops *dashS2 = nullptr; // S2: set by dashEnableS2() (DashioS2ESP.cpp)
+const DashDataOps *dashData = nullptr; // Firmware updates: set by dashEnableFirmwareUpdates() (DashioFirmwareESP.cpp)
 
 void dashSecurityWarning(bool &warned, const char *text) {
     if (!warned && DashioDevice::securityWarnings) {
@@ -1527,6 +1553,9 @@ void DashioBLE::processConfig(const String& _dashboardID) {
 }
 
 void DashioBLE::run() {
+    if (dashData != nullptr) {
+        dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
+    }
     if (secureBLE && (bleClients != nullptr)) {
         for (int i = 0; i < maxBLEclients; i++) {
             if (bleClients[i].authState == BLE_AUTH_REQ_CONN) {
@@ -1544,6 +1573,9 @@ void DashioBLE::run() {
         }
         if (printMessages) {
             Serial.println(rxMessage.getReceivedMessageForPrint(dashioDevice->getControlTypeStr(rxMessage.control)));
+        }
+        if ((dashData != nullptr) && dashData->message(&rxMessage, this)) {
+            return; // A firmware update's (every message also shows the connection works)
         }
         
         bool startAuth = false;
@@ -1847,6 +1879,9 @@ void DashioBLE::processConfig(BLEclientHolder *connection, const String& _dashbo
 }
 
 void DashioBLE::run() {
+    if (dashData != nullptr) {
+        dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
+    }
     if (secureBLE && (bleClients != nullptr)) {
         for (int i = 0; i < maxBLEclients; i++) {
             if (bleClients[i].authState == BLE_AUTH_REQ_CONN) {
@@ -1866,6 +1901,9 @@ void DashioBLE::run() {
         
         if (printMessages) {
             Serial.println(rxMessage.getReceivedMessageForPrint(dashioDevice->getControlTypeStr(rxMessage.control)));
+        }
+        if ((dashData != nullptr) && dashData->message(&rxMessage, this)) {
+            return; // A firmware update's (every message also shows the connection works)
         }
         
         switch (rxMessage.control) {

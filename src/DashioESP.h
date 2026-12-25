@@ -88,6 +88,42 @@ void dashEnableS2();
 // Security warnings (decision 16): text printed straight to Serial (F8), once (warned), unless
 // dashDevice.setSecurityWarnings(false). Text only: a warning references no feature code
 void dashSecurityWarning(bool &warned, const char *text);
+
+// New in 1.6.0. Firmware updates from the Dash app: the app pushes new firmware over BLE, TCP or MQTT, or has the
+// device fetch it from the Dash server. Needs DASH_FIRMWARE_DESC at file scope and dashEnableFirmwareUpdates() in
+// setup(), before the connections' begin(). See the guide
+struct DashFirmwareDesc { // As esp-idf-dashio's: straight after esp_app_desc_t, at offset 288 of the .bin
+    uint32_t magic;
+    char manuID[16];
+    char modelID[32];
+    char fwVersion[32];
+    char name[32];
+};
+#define DASH_FW_DESC_MAGIC 0x44415348 // "DASH"
+
+// The firmware's identity, for the Dash app and server: manufacturer ID, model ID, version (change it for each
+// release) and product name. A new version is only taken for the same manufacturer and model. It also stops the
+// core marking new firmware as good at start-up: dashEnableFirmwareUpdates() marks it once a connection works,
+// within 30 minutes, or goes back to the previous firmware. So a sketch with it must call dashEnableFirmwareUpdates()
+// The core's hook (esp32-hal-misc.c, C). Declared here so the prototype the Arduino IDE writes for a function it finds
+// in a .ino keeps C linkage
+extern "C" bool verifyRollbackLater();
+#define DASH_FIRMWARE_DESC(_manuID, _modelID, _fwVersion, _name) \
+    extern const DashFirmwareDesc dashFirmwareDesc; \
+    const __attribute__((section(".rodata_custom_desc"))) DashFirmwareDesc dashFirmwareDesc = {DASH_FW_DESC_MAGIC, _manuID, _modelID, _fwVersion, _name}; \
+    extern "C" bool verifyRollbackLater() { return true; }
+
+// Set by dashEnableFirmwareUpdates() (DashioFirmwareESP.cpp), so a sketch without it carries none of it
+class DashioMQTT;
+struct DashDataOps {
+    // Every received message (it shows the connection works, so new firmware is kept): true if the library took it
+    // (DATA). nullptr, from each connection's run(): retries, timeouts, the check after an update, the restart
+    bool (*message)(MessageData *message, void *connection);
+    void (*proved)(ConnectionType type); // A connection works without a message: an MQTT login, a BLE key exchange
+    void (*mqttBegin)(DashioMQTT *mqtt); // Before the MQTT client first starts
+};
+extern const DashDataOps *dashData;
+void dashEnableFirmwareUpdates();
 #endif
 
 // ---------------------------------------- TCP ----------------------------------------
@@ -198,6 +234,8 @@ private:
     static void s2Login(DashioMQTT *mqtt);
     static void s2Message(DashioMQTT *mqtt, MessageData *message);
     friend void dashEnableS2();
+    static void dataMqttBegin(DashioMQTT *mqtt); // Firmware updates (DashioFirmwareESP.cpp), reached through dashData
+    friend void dashEnableFirmwareUpdates();
 #endif
     MQTTClient mqttClient;
     unsigned long lastSentMessageTime;
