@@ -693,6 +693,55 @@ void onStatusCallback(StatusCode statusCode) {
 - It adds about 2.4 KB of flash, and only to sketches that call <code>enableLayoutUpload()</code>.
 - ESP32 only.
 
+<h3 id="toc_saf">Store and Forward</h3>
+
+<p><strong>New in 1.6.0.</strong> A device that's only on the <strong>Dash</strong> server now and then (to save power, or over a costly connection) can still be controlled from the app while it's away: the server holds the app's commands, sends them when the device next connects, and keeps the device's last states for the app to show. The library can do its side for you:</p>
+
+<div><pre><code class="language-none">mqtt_con.enableStoreAndForward(); // In setup(), before wifi.begin()
+</code></pre></div>
+
+<p>At each login the device asks the server to hold its commands. The server then sends the held commands (as ordinary messages to your incoming message callback), followed by <code>SAF END</code>. When they're done, the status callback gets <code>safEnded</code>:</p>
+
+<div><pre><code class="language-none">void onStatus(StatusCode statusCode) {
+    if (statusCode == safEnded) {
+        // Every held command has been to processIncomingMessage(): send the states, so the server keeps them
+        mqtt_con.sendMessage(dashDevice.getPackageMessages(allStates()));
+        // A device that connects now and then can go off the server after this
+    }
+}
+
+void setup() {
+    ...
+    dashDevice.setStatusCallback(&onStatus);
+    mqtt_con.enableStoreAndForward();
+    ...
+}
+</code></pre></div>
+
+<p>Here <code>allStates()</code> is your own function that returns every control's message, as the <code>STATUS</code> reply does (see <a href="#toc_pkg">Sending Many Controls at Once</a>).</p>
+
+<p>Things to know:</p>
+
+- The layout must offer store and forward: <strong>SAF</strong> in its provisioning setup, set when you export it from the <strong>Dash</strong> app. "Message Store &amp; Forward" for the device in your Dash account, once used, decides whether it's on.
+- The server remembers the request, so it takes effect from the next login. When no <code>SAF END</code> comes within 5 seconds (that first login, store and forward switched off for the device, an older server), <code>safEnded</code> comes anyway, and the serial monitor says so.
+- Reply to each held command as usual (for a knob, send its new value), so the app and the server learn the new state.
+- The server deletes the commands as it sends them, so disconnect only after <code>safEnded</code>.
+- It includes <code>enableLayoutUpload()</code> (above). When the server asks for the layout, <code>safEnded</code> waits until the layout has been sent, so disconnecting on it doesn't cut the upload off.
+- <code>SAF END</code> still reaches your incoming message callback, as before.
+- It adds about 3.3 KB of flash (the layout upload included), and only to sketches that call <code>enableStoreAndForward()</code>. ESP32 only.
+
+<h3 id="toc_pkg">Sending Many Controls at Once</h3>
+
+<p><strong>New in 1.6.0.</strong> A <code>STATUS</code> reply with many controls is many messages, and over MQTT each one can be a publish of its own. <code>getPackageMessages()</code> packs them into a few <code>PKG</code> messages (at most 1400 characters each) that the <strong>Dash</strong> app unpacks:</p>
+
+<div><pre><code class="language-none">String message = dashDevice.getKnobMessage("K01", knobValue);
+message += dashDevice.getTextBoxMessage("T01", String(temperature));
+message += dashDevice.getButtonMessage("B01", buttonOn);
+mqtt_con.sendMessage(dashDevice.getPackageMessages(message));
+</code></pre></div>
+
+<p>It works on any connection, BLE and TCP too. Build the string as you would send it, one control's message after another, and send the result to the connection that asked. With no messages, it returns one empty <code>PKG</code>, so a <code>STATUS</code> request still gets a reply.</p>
+
 <h3 id="toc_s2">Per-Device Keys (S2)</h3>
 
 <p><strong>New in 1.6.0.</strong> BLE and TCP session security (S1) use a key built into every <strong>Dash</strong> app, so any copy of the app can pass the key exchange. With S2, the IoT device makes a key of its own and gives it to the <strong>Dash</strong> server, which passes it only to apps signed in to the device's Dash account (or an account it's shared with). Only those apps can connect over BLE and TCP. Set BLE, TCP or both to <code>DASH_SEC_ENCRYPT_AND_KEY</code>, and connect MQTT to the <strong>Dash</strong> server:</p>

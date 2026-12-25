@@ -329,6 +329,12 @@ public:
     // pieces, so a layout of any size reaches the server. Without it, the layout goes in one message, and one over about
     // 1890 characters isn't sent. Call in setup(), before wifi.begin()
     void enableLayoutUpload();
+    // New in 1.6.0. Store and forward done by the library: at each login it asks the Dash server to hold the Dash
+    // app's commands while the device is away (STE SAF), and once the held commands have been to the incoming
+    // message callback (the server's SAF END, or 5 s without one) the status callback gets safEnded: send your
+    // controls' states then, so the server keeps them, and a device that connects now and then can disconnect.
+    // Includes enableLayoutUpload(). Call in setup(), before wifi.begin()
+    void enableStoreAndForward();
 #endif
 #ifdef ESP8266
     // TLS session resumption across deep sleep. Set before WiFi connects; the session must stay in memory (global or static).
