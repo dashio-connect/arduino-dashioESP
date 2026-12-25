@@ -25,9 +25,85 @@
 #if defined ESP32 || defined ESP8266
 
 #include "DashioProvisionESP.h"
+#ifdef ESP32
+#include <nvs_flash.h>
+#include <esp_timer.h>
+#else
+extern "C" {
+#include <osapi.h>
+#include <user_interface.h>
+}
+#endif
 
 #ifdef ESP32
 void dashSecurityWarning(bool &warned, const char *text); // DashioESP.cpp (declared in DashioESP.h)
+#endif
+
+#ifdef ESP32
+String (*DashioProvision::settingHook)(MessageData *messageData) = nullptr;
+#endif
+
+// Everything the device has stored (dashFactoryReset())
+static void eraseStored() {
+#ifdef ESP32
+    nvs_flash_erase(); // The whole NVS partition; it closes its handles first
+#else
+    Preferences preferences;
+    if (preferences.begin(DASH_PREFS_NAMESPACE, false)) {
+        preferences.clear();
+        preferences.end();
+    }
+    ESP.eraseConfig(); // The WiFi settings the SDK keeps
+#endif
+}
+
+void dashFactoryReset() {
+    Serial.println(F("Factory reset: erasing everything stored, then restarting"));
+    eraseStored();
+    ESP.restart();
+}
+
+// RST and RST FRST (enableReset()): the reply goes first. A timer, so the connections keep running (an MQTT reply is
+// sent from run() or its task) instead of a delay in the callback. The chip's own timer rather than Ticker and its
+// std::function
+#ifdef ESP32
+static volatile bool factoryResetPending = false;
+
+static void restartNow(void *arg) {
+    if (factoryResetPending) {
+        dashFactoryReset(); // Here, so the reply has gone first, and the erase comes just before the restart
+    } else {
+        ESP.restart();
+    }
+}
+
+static void restartLater(bool factoryReset) {
+    static esp_timer_handle_t restartTimer = nullptr;
+    factoryResetPending = factoryReset;
+    if (restartTimer == nullptr) {
+        esp_timer_create_args_t args = {};
+        args.callback = &restartNow;
+        args.name = "dashRestart";
+        esp_timer_create(&args, &restartTimer);
+    }
+    esp_timer_stop(restartTimer);
+    esp_timer_start_once(restartTimer, 2000 * 1000);
+}
+#else
+static void restartNow(void *arg) {
+    system_restart(); // The SDK's: restarts once the callback returns (ESP.restart() mustn't be called from a timer)
+}
+
+static void restartLater(bool factoryReset) {
+    static os_timer_t restartTimer;
+    if (factoryReset) { // Here rather than in the timer's callback, where file and flash writes aren't allowed
+        Serial.println(F("Factory reset: erasing everything stored"));
+        eraseStored();
+    }
+    os_timer_disarm(&restartTimer);
+    os_timer_setfn(&restartTimer, &restartNow, nullptr);
+    os_timer_arm(&restartTimer, 2000, false);
+}
 #endif
 
 DashioProvision::DashioProvision(DashioDevice *_dashioDevice) {
@@ -98,9 +174,37 @@ void DashioProvision::processMessage(MessageData *messageData) {
     case tcpSetup:
             setTCPport(messageData->idStr);
         break;
+#ifdef ESP32
+    case provisionDevice: // The library's settings: only BLE Button Enable (ESP32), so not on the ESP8266
+        if (settingHook != nullptr) {
+            String reply = settingHook(messageData);
+            if ((reply.length() > 0) && (onProvisionCallback != NULL)) {
+                onProvisionCallback(messageData->connectionType, reply, false);
+            }
+        }
+        break;
+#endif
+    case resetDevice:
+        if (resetHook != nullptr) {
+            resetHook(this, messageData);
+        }
+        break;
     default:
         break;
     }
+}
+
+void DashioProvision::handleReset(DashioProvision *provision, MessageData *messageData) {
+    bool factoryReset = (messageData->idStr == "FRST");
+    Serial.println(factoryReset ? F("Factory reset in 2 s") : F("Restarting in 2 s"));
+    if (provision->onProvisionCallback != NULL) {
+        provision->onProvisionCallback(messageData->connectionType, provision->dashioDevice->getResetDeviceMessage(factoryReset ? "FRST" : ""), false);
+    }
+    restartLater(factoryReset);
+}
+
+void DashioProvision::enableReset() {
+    resetHook = &handleReset;
 }
 
 void DashioProvision::setTCPport(const String &portStr) {
@@ -125,7 +229,7 @@ void DashioProvision::update(DeviceData *deviceData) {
 void DashioProvision::save() {
     Serial.println(F("Saving user setup"));
     
-    preferences.begin("dashio", false);
+    preferences.begin(DASH_PREFS_NAMESPACE, false);
     preferences.putChar("stored", 'Y');
     preferences.putString("deviceName", dashioDevice->name);
     preferences.putString("wifiSSID", String(wifiSSID));
@@ -145,7 +249,7 @@ void DashioProvision::save() {
 
 void DashioProvision::load() {
     DeviceData deviceDataRead;
-    preferences.begin("dashio", true);
+    preferences.begin(DASH_PREFS_NAMESPACE, true);
     deviceDataRead.saved = preferences.getChar("stored", 'N');
     String str = preferences.getString("deviceName", "");
     COPY_FIELD(deviceDataRead.deviceName, str);

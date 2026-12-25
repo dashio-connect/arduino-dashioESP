@@ -1365,6 +1365,12 @@ bool DashioBLE::takeMessage() {
 
 std::mutex DashioBLE::mtx;
 
+// Whether BLE advertises: false while BLE Button Enable holds BLE off (DashioBLEButtonESP.cpp). Every place that
+// starts advertising checks it (dashioBLEgap.c too)
+extern "C" {
+volatile bool dash_ble_advertising = true;
+}
+
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(USE_NIMBLE)
 NimBLEServer *DashioBLE::pServer = nullptr;
 NimBLECharacteristic *DashioBLE::pCharacteristic = nullptr;
@@ -1407,7 +1413,7 @@ public:
             ESP_LOGI(DTAG, "No connections left for handle: %d", connInfo.getConnHandle());
         }
 
-        if (pServer->getConnectedCount() < local_DashioBLE->maxBLEclients) {
+        if (dash_ble_advertising && (pServer->getConnectedCount() < local_DashioBLE->maxBLEclients)) {
             NimBLEDevice::startAdvertising(); // Keep advertising for more connections
         }
     }
@@ -1415,7 +1421,9 @@ public:
     void onDisconnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo, int reason) {
         ESP_LOGI(DTAG, "BLE Client Disconnected, handle: %d, reason: %d", connInfo.getConnHandle(), reason);
         local_DashioBLE->setConnectionInactive(connInfo.getConnHandle());
-        NimBLEDevice::startAdvertising(); // Restart advertising for more connections
+        if (dash_ble_advertising) {
+            NimBLEDevice::startAdvertising(); // Restart advertising for more connections
+        }
     }
 
     // Security callback functions
@@ -1556,6 +1564,9 @@ void DashioBLE::run() {
     if (dashData != nullptr) {
         dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
     }
+    if (buttonHook != nullptr) {
+        buttonHook(this); // BLE Button Enable: the button and the time BLE stays on
+    }
     if (secureBLE && (bleClients != nullptr)) {
         for (int i = 0; i < maxBLEclients; i++) {
             if (bleClients[i].authState == BLE_AUTH_REQ_CONN) {
@@ -1624,7 +1635,7 @@ void DashioBLE::checkConnectionTask(void * parameter) {
         if (NimBLEDevice::getServer() != nullptr) {
             NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
             if (adv != nullptr) {
-                if (!adv->isAdvertising()) {
+                if (!adv->isAdvertising() && dash_ble_advertising) {
                     if (pServer->getConnectedCount() < maxBLEclients) {
                         advNotActiveCount++;
                         if (advNotActiveCount >= 10) { // 1 second
@@ -1686,7 +1697,9 @@ void DashioBLE::begin(uint32_t _passKey) {
     pAdvertising->enableScanResponse(true);
     pAdvertising->setName(localName);
     pAdvertising->setPreferredParams(0x06,0x12);
-    pAdvertising->start();
+    if (dash_ble_advertising) {
+        pAdvertising->start();
+    }
     if (secOps != nullptr) {
         secOps->started();
     } else {
@@ -1701,7 +1714,29 @@ String DashioBLE::macAddress() {
 }
 
 void DashioBLE::advertise() {
-    pAdvertising->start();
+    if (dash_ble_advertising) {
+        pAdvertising->start();
+    }
+}
+
+void DashioBLE::setAdvertising(bool on) {
+    dash_ble_advertising = on;
+    if (pAdvertising == nullptr) {
+        return; // Before begin(), which starts it or not
+    }
+    if (on) {
+        pAdvertising->start();
+    } else {
+        NimBLEDevice::stopAdvertising();
+    }
+}
+
+void DashioBLE::disconnectAll() {
+    if (pServer != nullptr) {
+        for (uint16_t connHandle : pServer->getPeerDevices()) {
+            pServer->disconnect(connHandle);
+        }
+    }
 }
 
 bool DashioBLE::isConnected() {
@@ -1882,6 +1917,9 @@ void DashioBLE::run() {
     if (dashData != nullptr) {
         dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
     }
+    if (buttonHook != nullptr) {
+        buttonHook(this); // BLE Button Enable: the button and the time BLE stays on
+    }
     if (secureBLE && (bleClients != nullptr)) {
         for (int i = 0; i < maxBLEclients; i++) {
             if (bleClients[i].authState == BLE_AUTH_REQ_CONN) {
@@ -2018,7 +2056,24 @@ String DashioBLE::macAddress() {
 }
 
 void DashioBLE::advertise() {
-    ble_advertise();
+    ble_advertise(); // Checks dash_ble_advertising
+}
+
+void DashioBLE::setAdvertising(bool on) {
+    dash_ble_advertising = on;
+    if (on) {
+        ble_advertise();
+    } else {
+        ble_gap_adv_stop();
+    }
+}
+
+void DashioBLE::disconnectAll() {
+    for (int i = 0; i < maxBLEclients; i++) {
+        if (bleClients[i].active) {
+            ble_gap_terminate(bleClients[i].connectionHandle, BLE_ERR_REM_USER_CONN_TERM);
+        }
+    }
 }
 
 bool DashioBLE::isConnected() {

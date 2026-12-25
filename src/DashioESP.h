@@ -456,6 +456,15 @@ private:
     static MessageData rxMessage; // run()'s copy of the last received message, so the BLE task can parse the next one into data
     bool takeMessage();
 
+    // BLE Button Enable (enableButton()): run() calls buttonHook; all of it is in DashioBLEButtonESP.cpp, but
+    // setAdvertising() and disconnectAll(), which each BLE implementation has
+    void (*buttonHook)(DashioBLE *ble) = nullptr;
+    static void buttonTick(DashioBLE *ble);
+    static void buttonBleOn(DashioBLE *ble, unsigned long now);
+    static void buttonBleOff(DashioBLE *ble, bool disconnect);
+    void setAdvertising(bool on); // Starts or stops advertising, and keeps it as set
+    void disconnectAll();         // Ends every phone's connection
+
 public:
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(USE_NIMBLE)
     static uint32_t passKey;
@@ -482,6 +491,19 @@ public:
     void advertise();
     bool isConnected();
     void setPassKey(uint32_t _passKey);
+    // New in 1.6.0. BLE Button Enable, the Dash app's setting (in its provisioning menu, with BBE in the layout's
+    // deviceSetup): while it's on, BLE is off (not advertising) until the button is pressed, then on for timeoutS
+    // seconds, and for that long after the last phone disconnects; a press while it's on turns it off. While it's
+    // off, BLE is always on. The setting is saved; defaultOn is its value until the app first sets it. pin is a button
+    // to ground, read with the pin's pull-up in run(); -1 for none, then call buttonPressed() from your own button.
+    // holdToFactoryReset: holding the pin's button 10 s calls dashFactoryReset(). Call before begin(). The app's
+    // setting reaches it through dashProvision.processMessage(). Turned on over BLE, it applies once the phone
+    // disconnects
+    void enableButton(int pin, bool defaultOn = false, uint16_t timeoutS = 30, bool holdToFactoryReset = false);
+    // New in 1.6.0. A press of a button that enableButton() doesn't read (pin -1): call it once per press
+    void buttonPressed();
+    // New in 1.6.0. Whether BLE is on now (advertising or connected): false while BLE Button Enable holds it off
+    bool isOn();
     // New in 1.6.0. Session security S1: the Dash app and the device agree a key for each connection (X25519, then
     // AES-256-GCM), the app sends passwords encrypted, and only an app that passes the key exchange gets anything
     // but WHO. Call before begin() with DASH_SEC_ENCRYPT_ONLY, or DASH_SEC_ENCRYPT_AND_KEY for S2: the same, with a

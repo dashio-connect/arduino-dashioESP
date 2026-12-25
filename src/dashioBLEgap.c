@@ -151,11 +151,17 @@ void printAddress(const void *addr) {
     DASH_LOGI(tag, "Device Address: %02x:%02x:%02x:%02x:%02x:%02x", u8p[5], u8p[4], u8p[3], u8p[2], u8p[1], u8p[0]);
 }
 
+extern volatile bool dash_ble_advertising; // DashioESP.cpp: false while BLE Button Enable holds BLE off
+
 void ble_advertise(void) {
     struct ble_gap_adv_params adv_params;
     struct ble_hs_adv_fields fields;
     const char *name;
     int rc;
+
+    if (!dash_ble_advertising) {
+        return;
+    }
 
     memset(&fields, 0, sizeof fields);
 

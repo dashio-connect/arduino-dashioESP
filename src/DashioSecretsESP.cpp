@@ -132,7 +132,7 @@ void loadPasswords(Preferences &prefs, DeviceData &deviceData) {
     }
     if (saveNeeded) {
         Preferences writer;
-        if (writer.begin("dashio", false)) {
+        if (writer.begin(DASH_PREFS_NAMESPACE, false)) {
             savePasswords(writer, deviceData.wifiPassword, deviceData.dashPassword);
             writer.end();
             Serial.println(F("Passwords now stored encrypted"));

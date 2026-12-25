@@ -36,7 +36,12 @@
 
 #include "Arduino.h"
 #include "Dashio.h"
+#include "DashioControls.h"
 #include <Preferences.h>
+
+// The Preferences (NVS) namespace of the provisioning and the library's other saved settings. Never changes: devices
+// in the field would lose their settings
+#define DASH_PREFS_NAMESPACE "dashio"
 
 struct DeviceData {
     char deviceName[32 + 1];
@@ -58,6 +63,12 @@ struct DashSecretOps {
 };
 #endif
 
+// New in 1.6.0. Erases everything the device has stored and restarts. On the ESP32: the whole NVS partition, so the
+// provisioning (name, WiFi, Dash login), the passwords' key, S2's keys, BLE bonds and the sketch's own Preferences
+// too. On the ESP8266: the provisioning and the WiFi settings. The firmware stays. For a sketch's own reset, e.g. a
+// long button press. The Dash app's factory reset (RST FRST) calls it after dashProvision.enableReset()
+void dashFactoryReset();
+
 class DashioProvision {
 public:
     DashioDevice *dashioDevice = nullptr;
@@ -73,7 +84,25 @@ public:
     void load(void (*_onProvisionCallback)(ConnectionType connectionType, const String& message, bool commsChanged));
     void load(DeviceData *defaultDeviceData, void (*_onProvisionCallback)(ConnectionType connectionType, const String& message, bool commsChanged));
     void save();
+    // Handles the provisioning messages: NAME, WIFI, DASHIO, TCP. New in 1.6.0: RST and RST FRST after
+    // enableReset(); PROV, the app's provisioning menu, for the library's own settings (BLE Button Enable,
+    // ble_con.enableButton())
     void processMessage(MessageData *connection);
+    // New in 1.6.0. processMessage() handles the app's reset and factory reset: RST (replies, then restarts 2 s
+    // later) and RST FRST (replies, then dashFactoryReset() 2 s later). For a sketch that passes them on (no
+    // case resetDevice of its own). Without it they're left to the sketch, as before
+    void enableReset();
+    // New in 1.6.0. The app's provisioning menu (PROV) reaches the sketch's callback as provisionDevice, for a sketch
+    // with settings of its own there. ble_con.enableButton() and the other features that read messages of their own
+    // turn it on too. Inline, so a sketch that doesn't call it has none of it
+    void enableProvisioningMenu() {
+        MessageData::controlHook = dashLibraryControl;
+    }
+    // The library's own settings in the provisioning menu (PROV): set by the feature that has one. Returns the reply
+    // (a setting's value when the menu opens, or that it was set), or nothing. Not for sketches
+#ifdef ESP32
+    static String (*settingHook)(MessageData *messageData);
+#endif
     void setTCPport(const String &portStr);
 #ifdef ESP32
     // New in 1.6.0. Keeps the WiFi and Dash passwords encrypted (AES-256-GCM) under a random key made for this device
@@ -95,6 +124,8 @@ private:
     const DashSecretOps *secretOps = nullptr;
 #endif
     void (*onProvisionCallback)(ConnectionType connectionType, const String& message, bool commsChanged) = nullptr;
+    void (*resetHook)(DashioProvision *provision, MessageData *messageData) = nullptr; // Set by enableReset()
+    static void handleReset(DashioProvision *provision, MessageData *messageData);
 
     void load();
     void update(DeviceData *deviceData);

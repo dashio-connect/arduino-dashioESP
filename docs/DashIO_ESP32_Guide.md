@@ -330,6 +330,37 @@ ble_con.begin();
 
 <p>The <strong>DashIO_ESP32_Secure</strong> example turns this on, with the other security features.</p>
 
+<h3 id="toc_ble_button">BLE Button Enable</h3>
+
+<p><strong>New in 1.6.0.</strong> BLE lets anyone nearby find the device. With BLE Button Enable on, BLE stays off until someone presses a button on the device, then stays on long enough to connect. It's a setting in the <strong>Dash</strong> app's provisioning menu: the layout's provisioning setup must offer <strong>BBE</strong>. To give the device the button, call <code>enableButton()</code> in <code>setup()</code>, before <code>begin()</code>:</p>
+
+<div><pre><code class="language-none">ble_con.enableButton(0); // The BOOT button: GPIO 0 on most ESP32 boards
+ble_con.begin();
+</code></pre></div>
+
+<p>While BLE Button Enable is on:</p>
+
+- BLE is off (the device doesn't advertise) until the button is pressed.
+- A press turns BLE on for 30 seconds, and keeps it on until 30 seconds after the last phone disconnects.
+- A press while BLE is on turns it off, and disconnects any phone.
+
+<p>While it's off, BLE is always on, as without <code>enableButton()</code>, and the button does nothing.</p>
+
+<p>The setting is saved, so it lasts through a restart. A factory reset sets it back to its default. Turned on from the app over BLE, it applies once the phone disconnects: BLE goes off 30 seconds later.</p>
+
+<p>The full call is <code>enableButton(pin, defaultOn, timeoutS, holdToFactoryReset)</code>:</p>
+
+- <code>pin</code>: a button between the pin and ground. The library reads it in <code>run()</code>, with the pin's pull-up, and debounces it. A press counts when the button is released. Use <code>-1</code> for a button the library doesn't read (a touch pad, a button on an I/O expander, a button with other jobs too), and call <code>ble_con.buttonPressed()</code> once for each press.
+- <code>defaultOn</code> (<code>false</code>): the setting until the app first sets it, and after a factory reset.
+- <code>timeoutS</code> (<code>30</code>): how long BLE stays on, in seconds.
+- <code>holdToFactoryReset</code> (<code>false</code>): holding the button for 10 seconds calls <code>dashFactoryReset()</code> (see <a href="#toc_prov_reset">Reset and Factory Reset</a>).
+
+<p>The app's setting reaches the library through <code>dashProvision.processMessage()</code> (see <a href="#toc_prov_menu">The Provisioning Menu</a>), so the sketch needs provisioning. <code>ble_con.isOn()</code> tells you whether BLE is on now, for example to light an LED. The serial monitor shows each change (<code>BLE on for 30 s</code>, <code>BLE off until the button is pressed</code>).</p>
+
+<p>On most ESP32 boards GPIO 0 is also wired to the USB serial chip, and a serial monitor that drives DTR holds it low. With <code>holdToFactoryReset</code> on, that looks like a held button: use another pin, or a serial monitor that leaves DTR alone.</p>
+
+<p>It adds about 3 KB of flash (about 5.5 KB in a sketch that doesn't already use <code>pinMode()</code>), and only to sketches that call <code>enableButton()</code>.</p>
+
 <h3 id="toc_9">TCP Basics</h3>
 
 <p>Lets have a look at a TCP connection. For this we also need WiFi so it is slightly more complicated than BLE.</p>
@@ -742,6 +773,16 @@ mqtt_con.sendMessage(dashDevice.getPackageMessages(message));
 
 <p>It works on any connection, BLE and TCP too. Build the string as you would send it, one control's message after another, and send the result to the connection that asked. With no messages, it returns one empty <code>PKG</code>, so a <code>STATUS</code> request still gets a reply.</p>
 
+<h3 id="toc_debug_log">The Dash App's Debug Log</h3>
+
+<p><strong>New in 1.6.0.</strong> The <strong>Dash</strong> app has a log for each device, for its developer: in the app, open the device's menu (the button at the top right), then <strong>Developer</strong>, then <strong>View Log</strong>. <code>getDebugLogMessage()</code> makes a line for it, so you can see what a device is doing from your phone, without a serial cable:</p>
+
+<div><pre><code class="language-none">mqtt_con.sendMessage(dashDevice.getDebugLogMessage("Sensor read failed", "red"));
+ble_con.sendMessage(dashDevice.getDebugLogMessage("Knob turned to " + String(knobValue)));
+</code></pre></div>
+
+<p>Send it as any message, to any connection. The log isn't a control in your layout: it's a Text Box the app keeps itself, <code>DASH_DBG</code>. The colour is optional, by name as for other controls. Tabs and newlines in the text become spaces. Lines aren't kept: one sent while no app is watching is lost. Like <code>getPackageMessages()</code>, it's in the shared Dashio library, so it works on any board.</p>
+
 <h3 id="toc_s2">Per-Device Keys (S2)</h3>
 
 <p><strong>New in 1.6.0.</strong> BLE and TCP session security (S1) use a key built into every <strong>Dash</strong> app, so any copy of the app can pass the key exchange. With S2, the IoT device makes a key of its own and gives it to the <strong>Dash</strong> server, which passes it only to apps signed in to the device's Dash account (or an account it's shared with). Only those apps can connect over BLE and TCP. Set BLE, TCP or both to <code>DASH_SEC_ENCRYPT_AND_KEY</code>, and connect MQTT to the <strong>Dash</strong> server:</p>
@@ -1073,32 +1114,55 @@ void onProvisionCallback(ConnectionType connectionType, const String& message, b
 
 To provision your device, run the <strong>Dash</strong> app and tap the <img src="https://dashio.io/wp-content/uploads/2026/07/iot_many_blue_44.png" width="20"> <strong>All Devices</strong> button and select your device. Tap the <img src="https://dashio.io/wp-content/uploads/2022/09/key_44_blue.png" width="20"> <strong>Provisioning</strong> button and follow the instructions.
 
-The final provisioning feature is the ability to "Reset" your IoT device. The **Dash** app provisioning menu also includes a "Reset Device" button. In your IoT device, you will receive an incoming message of ControlType = ***resetDevice*** which you can manage in your ```processIncomingMessage``` callback as shown in the following example:
+<h3 id="toc_prov_reset">Reset and Factory Reset</h3>
 
-```
-void processIncomingMessage(MessageData * messageData) {
-    switch (messageData->control) {
-    case status:
-        processStatus(messageData->connectionType);
-        break;
-    case knob:
-        if (messageData->idStr == "KB01") {
-            dialValue = messageData->payloadStr.toFloat();
-            String message = dashDevice.getDialMessage(D01, dialValue);
-            sendMessage(messageData->connectionType, message);
-        }
-        break;
-    case resetDevice:
-        sendMessage(messageData->connectionType, dashDevice.getResetDeviceMessage());
-        delay(2000); // Make sure the above message is sent before resetting
-        ESP.restart();
-        break;
-    default:
-        dashProvision.processMessage(messageData);
-        break;
+<p>The <strong>Dash</strong> app's provisioning menu also has a "Reset Device" button, and a factory reset. <strong>New in 1.6.0:</strong> the provisioning library can handle both. Call <code>enableReset()</code> in <code>setup()</code>, and <code>dashProvision.processMessage()</code> handles them when your callback passes them on (as the <code>default:</code> above does):</p>
+
+<div><pre><code class="language-none">dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
+dashProvision.enableReset();
+</code></pre></div>
+
+- <strong>Reset</strong> (<code>RST</code>): the device replies through your <code>onProvisionCallback</code>, then restarts 2 seconds later.
+- <strong>Factory reset</strong> (<code>RST FRST</code>): the device replies, then 2 seconds later erases everything it has stored and restarts. On the ESP32 that's the whole NVS partition: the device name, the WiFi and Dash logins (it starts again with the <code>DeviceData</code> defaults), the passwords' key, S2's keys, BLE bonds, the BLE Button Enable setting, and your sketch's own <code>Preferences</code>. The firmware stays. On the ESP8266: the provisioning and the WiFi settings.
+
+<p>The restart waits on a timer, not a <code>delay()</code>, so the reply goes out first on every connection, MQTT included. The serial monitor shows <code>Restarting in 2 s</code> or <code>Factory reset in 2 s</code>. Your <code>onProvisionCallback</code> gets the reply with <code>commsChanged</code> false, as for a name change.</p>
+
+<p>To factory reset from your own code, for example on a long press of a button, call <code>dashFactoryReset()</code>. It erases the same things and restarts straight away.</p>
+
+<p>It adds about 700 bytes of flash, and only to sketches that call <code>enableReset()</code>. Without it, <code>processMessage()</code> leaves the reset alone, as before 1.6.0, and the sketch can handle it itself. A <code>case resetDevice:</code> in its callback comes before the <code>default:</code>, so <code>dashProvision</code> never sees the message (even with <code>enableReset()</code>). A factory reset then arrives as <code>resetDevice</code> with <code>idStr</code> <code>"FRST"</code>:</p>
+
+<div><pre><code class="language-none">case resetDevice:
+    sendMessage(messageData-&gt;connectionType, dashDevice.getResetDeviceMessage());
+    delay(2000); // Make sure the above message is sent before resetting
+    ESP.restart();
+    break;
+</code></pre></div>
+
+<h3 id="toc_prov_menu">The Provisioning Menu</h3>
+
+<p><strong>New in 1.6.0.</strong> Beyond the name, logins and reset, the <strong>Dash</strong> app's provisioning menu can hold settings of your own: Menus whose parent is <code>PROV</code> in the layout, with your settings controls inside them (in the <strong>Dash</strong> app's layout editor or python-dashio, a Menu with parent ID <code>PROV</code>). It can also hold the library's own setting, BLE Button Enable (see <a href="#toc_ble_button">BLE Button Enable</a>).</p>
+
+<p>When the app opens the provisioning menu it sends <code>PROV</code>, which reaches your incoming message callback as <code>provisionDevice</code>. Reply with your settings controls' values, then pass the message to <code>dashProvision</code> for the library's setting. A change to one of your settings arrives as for any control:</p>
+
+<div><pre><code class="language-none">case provisionDevice: // The provisioning menu: your settings, then the library's
+    if (messageData-&gt;idStr == "") { // The menu opened (otherwise the library's setting changed)
+        sendMessage(messageData-&gt;connectionType, dashDevice.getSliderMessage("MAXLVL", maxLevel));
     }
-}
-```
+    dashProvision.processMessage(messageData);
+    break;
+case slider:
+    if (messageData-&gt;idStr == "MAXLVL") { // One of your settings, changed in the provisioning menu
+        maxLevel = messageData-&gt;payloadStr.toFloat();
+        sendMessage(messageData-&gt;connectionType, dashDevice.getSliderMessage("MAXLVL", maxLevel));
+    }
+    break;
+</code></pre></div>
+
+<p>Things to know:</p>
+
+- Call <code>dashProvision.enableProvisioningMenu()</code> in <code>setup()</code>: without it, <code>PROV</code> is ignored, as before 1.6.0. <code>ble_con.enableButton()</code> turns it on for you, and so do the library's other features that read messages of their own (session security, firmware updates, the layout upload).
+- The app shows the provisioning menu only when the layout's provisioning setup offers one of the device's own settings, such as the name.
+- Keep your settings in your own <code>Preferences</code> namespace, so they survive a restart. A factory reset erases them too.
 
 <h3 id="toc_prov_encrypt">Keeping the Passwords Encrypted</h3>
 
