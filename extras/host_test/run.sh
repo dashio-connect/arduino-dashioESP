@@ -40,8 +40,15 @@ c++ $FLAGS ${SEC_TEST_FLAGS:--DSEC_TEST_QUIET} -Isec -I$DASHIO -I$DASHIO/sec -I"
 "$OUT.sec"
 
 echo "== cert"
+# The certificate store reaches its crypto and lock only through dashio_cert_crypto.hpp: no file in src/cert/ but
+# cert_crypto_mbedtls.cpp may call or include mbedTLS or std::mutex (as esp-idf-dashio's cert/host_test/run.sh checks),
+# so another library supplies its own crypto file
+if grep -lE 'mbedtls[_/]|MBEDTLS_|std::mutex|<mutex>' $SRC/cert/* | grep -v 'cert_crypto_mbedtls.cpp$'; then
+	echo "FAILED: mbedTLS or std::mutex used outside cert_crypto_mbedtls.cpp in src/cert/ (files above)"
+	exit 1
+fi
 c++ $FLAGS ${CERT_TEST_FLAGS:--DCERT_TEST_QUIET} -Icert -I$SRC/cert -I"$MBEDTLS/include" \
-	cert/test_main.cpp $SRC/cert/dashio_cert.cpp "$OUT.mbedtls"/*.o -o "$OUT.cert"
+	cert/test_main.cpp $SRC/cert/dashio_cert.cpp $SRC/cert/cert_crypto_mbedtls.cpp "$OUT.mbedtls"/*.o -o "$OUT.cert"
 "$OUT.cert" "$OUT.csr.der"
 # The device's request, checked by another implementation
 openssl req -inform DER -in "$OUT.csr.der" -noout -verify -subject 2>&1

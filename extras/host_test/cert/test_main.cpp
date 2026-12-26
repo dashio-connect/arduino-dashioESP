@@ -1,5 +1,5 @@
 /*
- * Ported from esp-idf-dashio: cert/host_test/test_main.cpp @ 3cec585
+ * Ported from esp-idf-dashio: cert/host_test/test_main.cpp @ d000d56
  * Changes: none.
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
@@ -143,6 +143,45 @@ struct Request {
     std::vector<uint8_t> publicKey() { return publicDer(&csr.pk); }
 };
 
+// The CertificationRequestInfo mbedTLS's own writer makes for a request's public key and subject: what dashio_cert.cpp's
+// hand-built request must match byte for byte. The private half is a stand-in (the info doesn't hold it; the
+// signature, which isn't compared, is then wrong)
+std::vector<uint8_t> mbedtlsRequestInfo(const mbedtls_x509_csr &request, const char *subject) {
+    mbedtls_pk_context pk;
+    mbedtls_pk_init(&pk);
+    std::vector<uint8_t> info;
+    if (mbedtls_pk_setup(&pk, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY)) == 0) {
+        mbedtls_ecp_keypair *key = mbedtls_pk_ec(pk);
+        const mbedtls_ecp_keypair *pub = mbedtls_pk_ec(request.pk);
+        if ((mbedtls_ecp_group_load(&key->grp, MBEDTLS_ECP_DP_SECP256R1) == 0) && (mbedtls_ecp_copy(&key->Q, &pub->Q) == 0) &&
+            (mbedtls_mpi_lset(&key->d, 1) == 0)) {
+            mbedtls_x509write_csr writer;
+            mbedtls_x509write_csr_init(&writer);
+            mbedtls_x509write_csr_set_key(&writer, &pk);
+            mbedtls_x509write_csr_set_md_alg(&writer, MBEDTLS_MD_SHA256);
+            uint8_t buf[1024];
+            int len = -1;
+            if (mbedtls_x509write_csr_set_subject_name(&writer, subject) == 0) {
+                len = mbedtls_x509write_csr_der(&writer, buf, sizeof(buf), mbedtls_ctr_drbg_random, &drbg);
+            }
+            mbedtls_x509write_csr_free(&writer);
+            mbedtls_x509_csr parsed;
+            mbedtls_x509_csr_init(&parsed);
+            if ((len > 0) && (mbedtls_x509_csr_parse_der(&parsed, buf + sizeof(buf) - len, len) == 0)) {
+                info.assign(parsed.cri.p, parsed.cri.p + parsed.cri.len);
+            }
+            mbedtls_x509_csr_free(&parsed);
+        }
+    }
+    mbedtls_pk_free(&pk);
+    return info;
+}
+
+bool infoMatchesMbedtls(const mbedtls_x509_csr &request, const char *subject) {
+    std::vector<uint8_t> expected = mbedtlsRequestInfo(request, subject);
+    return !expected.empty() && (expected == std::vector<uint8_t>(request.cri.p, request.cri.p + request.cri.len));
+}
+
 std::string commonNameOf(const mbedtls_x509_name *names) {
     for (const mbedtls_x509_name *name = names; name != nullptr; name = name->next) {
         if (MBEDTLS_OID_CMP(MBEDTLS_OID_AT_CN, &name->oid) == 0) {
@@ -206,6 +245,7 @@ void testLifecycle(const char *csrPath) {
     CHECK(store.saves == 1);
     CHECK(DashCert::getInfo().hasKey);
     CHECK(commonNameOf(&first.csr.subject) == CN);
+    CHECK(infoMatchesMbedtls(first.csr, ("CN=" + CN).c_str()));
     uint8_t hash[32];
     mbedtls_sha256(first.csr.cri.p, first.csr.cri.len, hash, 0);
     CHECK(mbedtls_pk_verify(&first.csr.pk, MBEDTLS_MD_SHA256, hash, sizeof(hash), first.csr.sig.p, first.csr.sig.len) == 0);
@@ -431,6 +471,7 @@ void testEscapedDeviceID() {
     Request request;
     CHECK(request.make(false));
     CHECK(commonNameOf(&request.csr.subject) == "d-" + oddID);
+    CHECK(infoMatchesMbedtls(request.csr, "CN=d-dev\\,1\\+2\\=3"));
 }
 
 } // namespace

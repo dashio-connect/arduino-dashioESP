@@ -1,5 +1,5 @@
 /*
- * Ported from esp-idf-dashio: cert/include/dashio_cert.hpp @ 3cec585
+ * Ported from esp-idf-dashio: cert/include/dashio_cert.hpp @ d000d56
  * Changes: none (moved beside its .cpp).
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
@@ -44,7 +44,7 @@ struct CertInfo {
 // What a connection needs to log in with the certificate
 struct CertLogin {
     std::vector<uint8_t> crt; // The certificate, DER
-    std::vector<uint8_t> key; // Its private key, SEC1 DER. Erase it (eraseKey()) once it's been used
+    std::vector<uint8_t> key; // Its key: dashio_cert_crypto.hpp's opaque bytes (here the private key, SEC1 DER). Erase it (eraseKey()) once it's been used
     std::vector<uint8_t> ca;  // The DashIO Server CA, DER: an installed one, or the built-in one
     uint32_t generation = 0;  // Changes whenever any of them does, so a modem knows to upload them again
     std::string clientID;     // d-<device ID>
