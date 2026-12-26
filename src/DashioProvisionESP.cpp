@@ -135,7 +135,12 @@ static void printPassword(const char *password) {
 void DashioProvision::processMessage(MessageData *messageData) {
     switch (messageData->control) {
     case deviceName:
-        if (messageData->idStr != "") {
+        if (messageData->idStr == "?") { // The default name back
+            dashioDevice->name = defaultName;
+            save();
+            Serial.print(F("Device Name back to the default: "));
+            Serial.println(dashioDevice->name);
+        } else if (messageData->idStr != "") {
             dashioDevice->name = messageData->idStr;
             if (dashioDevice->name.length() > DEVICE_NAME_MAX) { // As it's read back, so it's the same after a reset
                 dashioDevice->name.remove(DEVICE_NAME_MAX);
@@ -238,6 +243,7 @@ void DashioProvision::save() {
     preferences.begin(DASH_PREFS_NAMESPACE, false);
     preferences.putChar("stored", 'Y');
     preferences.putString("deviceName", dashioDevice->name);
+    preferences.putString("deviceType", dashioDevice->type);
     preferences.putString("wifiSSID", String(wifiSSID));
     preferences.putString("dashUserName", String(dashUserName));
 #ifdef ESP32
@@ -254,9 +260,13 @@ void DashioProvision::save() {
 }
 
 void DashioProvision::load() {
+    if (defaultName.length() == 0) { // The sketch's (DeviceData's, or the DashDevice's) before a stored one replaces it
+        defaultName = (dashioDevice->name.length() > 0) ? dashioDevice->name : String(F(DEFAULT_DEVICE_NAME));
+    }
     DeviceData deviceDataRead;
     preferences.begin(DASH_PREFS_NAMESPACE, true);
     deviceDataRead.saved = preferences.getChar("stored", 'N');
+    String storedType = preferences.getString("deviceType", "");
     String str = preferences.getString("deviceName", "");
     COPY_FIELD(deviceDataRead.deviceName, str);
     if (str.length() > 0) {
@@ -295,6 +305,15 @@ void DashioProvision::load() {
     } else {
         update(&deviceDataRead);
         Serial.println(F("User setup read from EEPROM"));
+        if (storedType != dashioDevice->type) {
+            // Firmware of another device type: a name set from the app was for the old product. A device with no type
+            // stored (from an earlier release) keeps its name. The logins are kept
+            if (storedType.length() > 0) {
+                dashioDevice->name = defaultName;
+                Serial.println(F("New device type: the device name is back to the default"));
+            }
+            save();
+        }
     }
     
     Serial.print(F("Device Name: "));

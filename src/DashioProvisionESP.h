@@ -132,6 +132,7 @@ private:
 
     void load();
     void update(DeviceData *deviceData);
+    String defaultName = ((char *)0); // The name before load(): NAME ? goes back to it, as does a new device type
 };
 
 #endif

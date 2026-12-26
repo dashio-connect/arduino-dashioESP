@@ -485,8 +485,25 @@ bool DashioTCP::checkTCP(int index) {
     }
 }
 
+#ifdef ESP32
+// The status callback's tcpConnected and tcpDisconnected, one for each app that connected or disconnected since the last
+// run(). On loop(), where the sketch's code may run
+void DashioTCP::reportClients() {
+    uint8_t count = 0;
+    for (int i = 0; i < maxTCPclients; i++) {
+        if (tcpClients[i].client.connected()) {
+            count++;
+        }
+    }
+    dashioDevice->reportConnections(reportedClients, count, tcpConnected, tcpDisconnected);
+}
+#endif
+
 void DashioTCP::run() {
 #ifdef ESP32
+    if (dashioDevice->statusCallback != nullptr) {
+        reportClients();
+    }
     if (dashData != nullptr) {
         dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
     }
@@ -621,20 +638,25 @@ void DashioMQTT::flushSendBuffer() {
     }
 }
 
-void DashioMQTT::publishMessage(const String& message, MQTTTopicType topic) {
-    if (mqttClient.connected()) {
-        String publishTopic = dashioDevice->getMQTTTopic(username, topic);
-        mqttClient.publish(publishTopic.c_str(), message.c_str(), false, dataQoS);
-
-        if (printMessages) {
-            Serial.print(F("---- MQTT Sent ---- Topic: "));
-            Serial.println(publishTopic);
-            Serial.println(message);
-        }
+bool DashioMQTT::publishMessage(const String& message, MQTTTopicType topic) {
+    if (!mqttClient.connected()) {
+        return false;
     }
+    String publishTopic = dashioDevice->getMQTTTopic(username, topic);
+    bool sent = mqttClient.publish(publishTopic.c_str(), message.c_str(), false, dataQoS);
+
+    if (printMessages) {
+        Serial.print(sent ? F("---- MQTT Sent ---- Topic: ") : F("---- MQTT publish failed ---- Topic: "));
+        Serial.println(publishTopic);
+        Serial.println(message);
+    }
+    return sent;
 }
 
 void DashioMQTT::sendMessage(const String& message, MQTTTopicType topic) {
+    if ((topic == alarm_topic) && holdAlarm(message)) {
+        return;
+    }
 #ifdef ESP32
     if (taskMode()) {
         if ((topic != data_topic) && (xTaskGetCurrentTaskHandle() == mqttTaskHandle)) {
@@ -682,13 +704,59 @@ void DashioMQTT::sendMessage(const String& message, MQTTTopicType topic) {
         }
         mqttSendBuffer += message;
         checkAndSendMQTTbuffer();
-    } else {
-        publishMessage(message, topic);
+    } else if (!publishMessage(message, topic) && (topic == alarm_topic)) {
+        // Blocking: just after WiFi drops, the client can still say it's connected (ESP8266), so the publish is what
+        // fails. Held as if the connection had been seen to go
+        MQTT_LOCK;
+        keepAlarm(message);
     }
 }
 
 void DashioMQTT::sendAlarmMessage(const String& message) {
     sendMessage(message, alarm_topic);
+}
+
+// An alarm (sendAlarmMessage() or sendMessage(message, alarm_topic)) while the server isn't connected: held (the oldest
+// dropped once ALARM_HOLD_MAX are held) and sent after ONLINE and WHO at the next login; returns true. Once connected
+// (serverConnected, before onConnected()) it returns false and the alarm is sent as before: in task mode it waits in the
+// hand-over buffer, published after onConnected()'s messages
+bool DashioMQTT::holdAlarm(const String& message) {
+    MQTT_LOCK;
+    bool connected = (state == serverConnected) || (state == subscribed);
+    if (connected && !taskMode()) { // Blocking: a dropped connection isn't in state until the next run()
+        connected = mqttClient.connected();
+    }
+    if (connected) {
+        return false;
+    }
+    keepAlarm(message);
+    return true;
+}
+
+void DashioMQTT::keepAlarm(const String& message) {
+    if (heldAlarmCount == ALARM_HOLD_MAX) {
+        const char *end = strchr(heldAlarms.c_str(), '\n'); // The oldest (all, for a sketch's message with no \n)
+        heldAlarms.remove(0, (end == nullptr) ? heldAlarms.length() : (end - heldAlarms.c_str()) + 1);
+        heldAlarmCount--;
+    }
+    heldAlarms += message;
+    heldAlarmCount++;
+    alarmWaiting = true;
+}
+
+// From onConnected(), after ONLINE and WHO: one publish, as the hand-over buffer sends alarms in task mode
+void DashioMQTT::sendHeldAlarms() {
+    String held((char *)0);
+    {
+        MQTT_LOCK;
+        held = std::move(heldAlarms);
+        heldAlarms = String();
+        heldAlarmCount = 0;
+        alarmWaiting = false;
+    }
+    if (held.length() > 0) {
+        sendMessage(held, alarm_topic);
+    }
 }
 
 void DashioMQTT::sendWhoAnnounce() {
@@ -838,6 +906,7 @@ void DashioMQTT::handleServerClock(DashioMQTT *mqtt, MessageData *message) {
     struct timeval tv = {}; // tv_usec must be 0: settimeofday() adds it unchecked
     tv.tv_sec = (time_t)unixTime;
     settimeofday(&tv, NULL);
+    mqtt->notifyStatus(clockSet);
 }
 #endif
 
@@ -976,6 +1045,7 @@ void DashioMQTT::onConnected() {
             sendAlarmMessage(dashioDevice->getAlarmMessage("ALX", "System Reboot", dashioDevice->name));
         }
     }
+    sendHeldAlarms();
     
     notifyStatus(mqttConnected);
 }
@@ -1016,6 +1086,13 @@ void DashioMQTT::hostConnect() {
             // Invalid username or password => E = -10  R = 5
             // Invalid SSL record => E = -5  R = 6
         }
+#ifdef ESP32
+        // A refused CONNACK (not the server being unavailable): only new login details fix it
+        int returnCode = mqttClient.returnCode();
+        if ((mqttClient.lastError() == LWMQTT_CONNECTION_DENIED) && (returnCode != LWMQTT_SERVER_UNAVAILABLE)) {
+            notifyStatus(mqttLoginRefused);
+        }
+#endif
         state = disconnected;
     }
 }
@@ -1029,6 +1106,12 @@ void DashioMQTT::checkConnection() {
 #endif
     if (WiFi.status() == WL_CONNECTED) {
         if (state == disconnected) {
+            // An alarm is held: try now. Not when the count is 0 (a try is due anyway) or 1 (one has just failed), nor
+            // while it's negative (the certificate's backoff)
+            if (alarmWaiting && (mqttConnectCount > 1)) {
+                alarmWaiting = false;
+                mqttConnectCount = 0;
+            }
             if (mqttConnectCount == 0) {
                 hostConnect();
             }
@@ -1586,6 +1669,9 @@ void DashioBLE::processConfig(const String& _dashboardID) {
 }
 
 void DashioBLE::run() {
+    if (dashioDevice->statusCallback != nullptr) {
+        reportClients();
+    }
     if (dashData != nullptr) {
         dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
     }
@@ -1939,6 +2025,9 @@ void DashioBLE::processConfig(BLEclientHolder *connection, const String& _dashbo
 }
 
 void DashioBLE::run() {
+    if (dashioDevice->statusCallback != nullptr) {
+        reportClients();
+    }
     if (dashData != nullptr) {
         dashData->message(nullptr, this); // Firmware updates: retries, timeouts, the check after an update, the restart
     }
@@ -2117,6 +2206,20 @@ void DashioBLE::initialiseClientHolders() {
 }
 
 #endif
+
+// The status callback's bleConnected and bleDisconnected, one for each phone that connected or disconnected since the
+// last run(). On loop(), as the BLE stack's callbacks run in its own task
+void DashioBLE::reportClients() {
+    uint8_t count = 0;
+    if (bleClients != nullptr) {
+        for (int i = 0; i < maxBLEclients; i++) {
+            if (bleClients[i].active) {
+                count++;
+            }
+        }
+    }
+    dashioDevice->reportConnections(reportedClients, count, bleConnected, bleDisconnected);
+}
 
 #endif
 // -------------------------------------------------------------------------------------

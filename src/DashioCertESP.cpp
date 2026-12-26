@@ -60,6 +60,7 @@ struct DashCertAccess {
     static void tick(DashioMQTT *mqtt);
     static void reopen(DashioMQTT *mqtt);
     static bool loggedIn(DashioMQTT *mqtt);
+    static void status(DashioMQTT *mqtt, StatusCode code); // The sketch's status callback, from run() on loop()
 };
 
 namespace {
@@ -384,6 +385,7 @@ void onServerCertificate(const std::string &json, const std::string &data) {
     }
     session->pendingRetryS = 0; // A new certificate: try it now, not after an earlier one's hour
     Serial.println(F("Certificate installed: logging in again with it"));
+    DashCertAccess::status(mqtt, certificateInstalled);
     DashCertAccess::reopen(mqtt);
 }
 
@@ -392,6 +394,7 @@ void onServerError(int code) {
         return; // Not asked on this connection
     }
     Serial.printf("Certificate: the Dash server didn't sign the request (%d)\n", code);
+    DashCertAccess::status(mqtt, certificateRefused);
     renewAnswered();
     if (DashCert::state() == CertState::PASSWORD) { // A first certificate refused. A renewal's 411 or 412 isn't an error
         DashCert::setLastError(code);
@@ -531,6 +534,10 @@ CertStore *dashCertDefaultStore() {
 
 // ---- DashioMQTT's side ----
 
+void DashCertAccess::status(DashioMQTT *_mqtt, StatusCode code) {
+    _mqtt->notifyStatus(code);
+}
+
 bool DashCertAccess::loggedIn(DashioMQTT *_mqtt) {
     return _mqtt->state == subscribed;
 }
@@ -579,6 +586,7 @@ void DashCertAccess::connected(DashioMQTT *_mqtt, bool ok) {
     if (ok) {
         session->loginPending = true; // Handled in tick() once subscribed, so the server's replies reach the device
     } else if (session->certSession) {
+        status(_mqtt, mqttLoginRefused); // A refused handshake looks the same as a network failure, as in zephyr-dashio
         onLoginFailed();
         if ((DashCert::state() == CertState::CERT) && (session->certFailRun > 0)) {
             // Refused in CERT (revoked or expired, or no network): a wait that doubles up to an hour. checkConnection()

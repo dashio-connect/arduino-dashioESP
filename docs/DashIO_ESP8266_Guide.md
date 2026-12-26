@@ -397,6 +397,8 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 
 <div><pre><code class="language-none">mqtt_con.sendMessage("message", alarm_topic);</code></pre></div>
 
+<p>An alarm sent while the MQTT connection is down (no WiFi, or the server out of reach) isn't lost. The device holds up to 4, dropping the oldest when a fifth comes, and sends them as soon as it has logged in again, after its <code>WHO</code>. It also tries to connect straight away rather than waiting for the next retry. Held alarms are kept in RAM, so a restart or deep sleep loses them.</p>
+
 <h3 id="toc_mqtt_buffer">MQTT Incoming Message Buffer</h3>
 
 <p>Incoming MQTT messages are held in a buffer until they are processed. It defaults to 512 bytes, which is enough for normal control messages. If your IoT device receives large messages, or several messages that arrive close together, you can make the buffer bigger by setting <code>DashMQTT::incomingBufferSize</code> in <code>setup()</code>, before the WiFi connects:</p>

@@ -176,6 +176,8 @@ private:
     void secHandleMessage(int index, MessageData *message);
     bool secSendRaw(int index, const char *data, size_t len);
     void secDropClient(int index);
+    uint8_t reportedClients = 0; // Connected apps last reported to the status callback (tcpConnected, tcpDisconnected)
+    void reportClients();
 #endif
 
 public:
@@ -263,7 +265,7 @@ private:
     void (*processMQTTmessageCallback)(MessageData *messageData) = nullptr;
     void checkAndSendMQTTbuffer();
     void flushSendBuffer();
-    void publishMessage(const String& message, MQTTTopicType topic);
+    bool publishMessage(const String& message, MQTTTopicType topic); // false if not connected or the publish failed
     void processConfig(const String& _dashboardID);
     void sendConfigPiece(const String& piece);
     void sendServerConfig();
@@ -301,6 +303,16 @@ private:
 
     DashStore *dashStore = nullptr;
     int dashStoreSize = 0;
+
+    // Alarms sent while the server isn't connected, oldest first (each ends in \n), sent after ONLINE and WHO at the
+    // next login
+    static const int ALARM_HOLD_MAX = 4;
+    String heldAlarms = ((char *)0);
+    uint8_t heldAlarmCount = 0;
+    volatile bool alarmWaiting = false; // A new alarm is held: the next connection attempt isn't left to wait
+    bool holdAlarm(const String& message);
+    void keepAlarm(const String& message); // Under MQTT_LOCK
+    void sendHeldAlarms();
 
 public:
     DashioDevice *dashioDevice = nullptr;
@@ -495,6 +507,9 @@ private:
     static void buttonBleOff(DashioBLE *ble, bool disconnect);
     void setAdvertising(bool on); // Starts or stops advertising, and keeps it as set
     void disconnectAll();         // Ends every phone's connection
+
+    uint8_t reportedClients = 0; // Connected phones last reported to the status callback (bleConnected, bleDisconnected)
+    void reportClients();
 
 public:
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(USE_NIMBLE)

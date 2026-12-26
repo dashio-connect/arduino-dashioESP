@@ -619,6 +619,8 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 
 <div><pre><code class="language-none">mqtt_con.sendMessage("message", alarm_topic);</code></pre></div>
 
+<p>An alarm sent while the MQTT connection is down (no WiFi, or the server out of reach) isn't lost. The device holds up to 4, dropping the oldest when a fifth comes, and sends them as soon as it has logged in again, after its <code>WHO</code>. It also tries to connect straight away rather than waiting for the next retry. Held alarms are kept in RAM, so a restart loses them. <code>sendAlarmMessage()</code> works the same way.</p>
+
 <h3 id="toc_mqtt_cert">Checking the Server's Certificate</h3>
 
 <p><strong>New in 1.5.0.</strong> The MQTT connection is encrypted (TLS), but unless you ask, the IoT device doesn't check that it's talking to the real <strong>dash</strong> server. Call <code>enableCertCheck()</code> in <code>setup()</code>, before <code>wifi.begin()</code>, and your Dash username and password only go to the real server:</p>
@@ -818,6 +820,40 @@ ble_con.sendMessage(dashDevice.getDebugLogMessage("Knob turned to " + String(kno
 </code></pre></div>
 
 <p>Send it as any message, to any connection. The log isn't a control in your layout: it's a Text Box the app keeps itself, <code>DASH_DBG</code>. The colour is optional, by name as for other controls. Tabs and newlines in the text become spaces. Lines aren't kept: one sent while no app is watching is lost. Like <code>getPackageMessages()</code>, it's in the shared Dashio library, so it works on any board.</p>
+
+<h3 id="toc_status">Status Events</h3>
+
+<p>The status callback tells your sketch what the library is doing. Register it in <code>setup()</code> with <code>dashDevice.setStatusCallback(&amp;onStatus);</code>. It's called on the loop task, from the connections' <code>run()</code>, so it can call any of the library's functions:</p>
+
+<div><pre><code class="language-none">void onStatus(StatusCode statusCode) {
+    switch (statusCode) {
+    case mqttConnected:
+        // ...
+        break;
+    case mqttLoginRefused:
+        // The Dash login is wrong: ask for a new one
+        break;
+    default:
+        break;
+    }
+}</code></pre></div>
+
+| Status | When |
+|---|---|
+| <code>wifiConnected</code> | WiFi has connected (has an IP address) |
+| <code>wifiDisconnected</code> | WiFi has failed to connect for too long, just before the library restarts the device |
+| <code>mqttConnected</code> | Logged in to the MQTT server |
+| <code>mqttDisconnected</code> | Still not logged in, after each 10 second retry |
+| <code>mqttLoginRefused</code> | The MQTT server refused the login: the username or password is wrong, or a device certificate was refused. Only new login details fix it |
+| <code>bleConnected</code>, <code>bleDisconnected</code> | A phone connected over BLE, or disconnected. One for each phone |
+| <code>tcpConnected</code>, <code>tcpDisconnected</code> | An app connected over TCP, or disconnected. One for each connection |
+| <code>clockSet</code> | The clock was set from the <strong>dash</strong> server (<code>enableServerClock()</code>, see <a href="#toc_mqtt_clock">Setting the Clock from the Dash Server</a>) |
+| <code>certificateInstalled</code> | A device certificate from the <strong>dash</strong> server was installed (see <a href="#toc_dev_cert">Device Certificates</a>) |
+| <code>certificateRefused</code> | The <strong>dash</strong> server wouldn't sign the device's certificate request |
+| <code>safEnded</code> | Store and forward's held commands are done (see <a href="#toc_saf">Store and Forward</a>) |
+| <code>firmwareUpdated</code> | New firmware is written and the device restarts in about 2 seconds (see <a href="#toc_ota">Firmware Updates from the Dash App</a>) |
+
+<p>A BLE or TCP connection that opens and closes between two calls of <code>run()</code> may not be reported.</p>
 
 <h3 id="toc_s2">Per-Device Keys (S2)</h3>
 
@@ -1150,6 +1186,13 @@ void onProvisionCallback(ConnectionType connectionType, const String& message, b
 <p>The callback has two purposes. Firstly, we send a message back to the <strong>Dash</strong> app to let it know that provisioning is complete. And secondly, if the WiFi or MQTT connection credentials have changed, we need to restart the WiFi or MQTT connection. In the above example we call <code>mqtt_con.setup</code> to update the MQTT connection with the new username and password and <code>wifi.begin</code> to update wifi with the new SSID and password. Alternatively, you could reboot the processor for a fresh start which would also update the MQTT connection and WiFi credentials.</p>
 
 To provision your device, run the <strong>Dash</strong> app and tap the <img src="https://dashio.io/wp-content/uploads/2026/07/iot_many_blue_44.png" width="20"> <strong>All Devices</strong> button and select your device. Tap the <img src="https://dashio.io/wp-content/uploads/2022/09/key_44_blue.png" width="20"> <strong>Provisioning</strong> button and follow the instructions.
+
+<h3 id="toc_prov_name">The Device Name</h3>
+
+<p>The name set from the <strong>Dash</strong> app is kept with the other provisioning data. Two things bring back the sketch's own name, the <code>deviceName</code> in the <code>DeviceData</code> passed to <code>dashProvision.load()</code>:</p>
+
+- The app sends <code>?</code> as the name.
+- Firmware with a different device type (the type given to <code>DashDevice</code>) starts on the device. A name chosen for the old product is forgotten, so the new firmware shows its own. The WiFi and Dash logins are kept. A device updated from a release before 1.6.0 has no type stored, so it keeps its name.
 
 <h3 id="toc_prov_reset">Reset and Factory Reset</h3>
 
