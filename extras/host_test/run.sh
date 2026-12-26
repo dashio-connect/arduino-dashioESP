@@ -1,7 +1,7 @@
 #!/bin/sh
 # Host tests for the copies of esp-idf-dashio's session security (the shared Dashio library's src/sec/, with
-# DashioESP's src/sec/sec_crypto_mbedtls.cpp) and device certificates (src/cert/): esp-idf-dashio's own tests, run
-# against these copies. Needs a C/C++ compiler, openssl and ESP-IDF's
+# DashioESP's src/sec/sec_crypto_mbedtls.cpp) and device certificates (Dashio's src/cert/, with DashioESP's
+# src/cert/cert_crypto_mbedtls.cpp): esp-idf-dashio's own tests, run against these copies. Needs a C/C++ compiler, openssl and ESP-IDF's
 # mbedTLS source ($IDF_PATH), which is built once with its default configuration and kept in $OUT.mbedtls.
 # Adapted from esp-idf-dashio's sec/host_test/run.sh and cert/host_test/run.sh.
 set -e
@@ -40,15 +40,15 @@ c++ $FLAGS ${SEC_TEST_FLAGS:--DSEC_TEST_QUIET} -Isec -I$DASHIO -I$DASHIO/sec -I"
 "$OUT.sec"
 
 echo "== cert"
-# The certificate store reaches its crypto and lock only through dashio_cert_crypto.hpp: no file in src/cert/ but
-# cert_crypto_mbedtls.cpp may call or include mbedTLS or std::mutex (as esp-idf-dashio's cert/host_test/run.sh checks),
-# so another library supplies its own crypto file
-if grep -lE 'mbedtls[_/]|MBEDTLS_|std::mutex|<mutex>' $SRC/cert/* | grep -v 'cert_crypto_mbedtls.cpp$'; then
-	echo "FAILED: mbedTLS or std::mutex used outside cert_crypto_mbedtls.cpp in src/cert/ (files above)"
+# The certificate store reaches its crypto and lock only through dashio_cert_crypto.hpp: no file in Dashio's cert/ may
+# call or include mbedTLS or std::mutex (as esp-idf-dashio's cert/host_test/run.sh checks), so another library
+# supplies its own crypto file
+if grep -lE 'mbedtls[_/]|MBEDTLS_|std::mutex|<mutex>' $DASHIO/cert/*; then
+	echo "FAILED: mbedTLS or std::mutex used in Dashio's cert/ (files above)"
 	exit 1
 fi
-c++ $FLAGS ${CERT_TEST_FLAGS:--DCERT_TEST_QUIET} -Icert -I$SRC/cert -I"$MBEDTLS/include" \
-	cert/test_main.cpp $SRC/cert/dashio_cert.cpp $SRC/cert/cert_crypto_mbedtls.cpp "$OUT.mbedtls"/*.o -o "$OUT.cert"
+c++ $FLAGS ${CERT_TEST_FLAGS:--DCERT_TEST_QUIET} -Icert -I$DASHIO -I$DASHIO/cert -I"$MBEDTLS/include" \
+	cert/test_main.cpp $DASHIO/cert/dashio_cert.cpp $SRC/cert/cert_crypto_mbedtls.cpp "$OUT.mbedtls"/*.o -o "$OUT.cert"
 "$OUT.cert" "$OUT.csr.der"
 # The device's request, checked by another implementation
 openssl req -inform DER -in "$OUT.csr.der" -noout -verify -subject 2>&1

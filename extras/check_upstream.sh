@@ -2,7 +2,7 @@
 # Lists the esp-idf-dashio changes not yet carried across to DashioESP. Each ported file starts with a line
 #    * Ported from esp-idf-dashio: <path> @ <commit>
 # and this prints, for each, the esp-idf-dashio commits since <commit> that touched <path>. It also looks in the shared
-# Dashio library beside DashioESP, which holds the crypto-free part of sec/, and in DashioGeneric (its mbed copy of
+# Dashio library beside DashioESP, which holds the crypto-free parts of sec/ and cert/, and in DashioGeneric (its mbed copy of
 # sec_crypto_mbedtls.cpp).
 # With -d it also prints their diff. After carrying a change across, update the commit in the file's note.
 # Usage: extras/check_upstream.sh [-d] [path to esp-idf-dashio, default ~/Documents/esp-idf-dashio]

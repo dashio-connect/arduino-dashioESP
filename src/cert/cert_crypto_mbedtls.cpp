@@ -1,6 +1,6 @@
 /*
  * Ported from esp-idf-dashio: cert/cert_crypto_mbedtls.cpp @ d000d56
- * Changes: wrapped in #ifndef ARDUINO_ARCH_ESP8266 (the ESP8266 build compiles every file in src/); otherwise none.
+ * Changes: wrapped in #ifndef ARDUINO_ARCH_ESP8266 (the ESP8266 build compiles every file in src/); includes "cert/dashio_cert.hpp" and "cert/dashio_cert_crypto.hpp", which are in the shared Dashio library with the rest of cert/; otherwise none.
  * Carry esp-idf-dashio changes across with extras/check_upstream.sh.
  */
 #ifndef ARDUINO_ARCH_ESP8266
@@ -18,8 +18,8 @@
 
 #define MBEDTLS_ALLOW_PRIVATE_ACCESS // A key pair's group and point, as the same code works on mbedTLS 2 and 3
 
-#include "dashio_cert.hpp"
-#include "dashio_cert_crypto.hpp"
+#include "cert/dashio_cert.hpp" // in the shared Dashio library
+#include "cert/dashio_cert_crypto.hpp"
 
 #include <cstring>
 #include <initializer_list> // libstdc++'s config, for _GLIBCXX_HAS_GTHREADS below
