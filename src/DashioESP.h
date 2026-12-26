@@ -255,6 +255,7 @@ private:
     const DashCertOps *certOps = nullptr;
     friend struct DashCertAccess;
 #endif
+    friend class DashioWiFi; // connectionLost() when WiFi drops
     MQTTClient mqttClient;
     unsigned long lastSentMessageTime;
     String mqttSendBuffer = ((char *)0);
@@ -277,6 +278,7 @@ private:
     void setupLWT();
     bool taskMode();
     void notifyStatus(StatusCode statusCode);
+    void connectionLost(MQTTstate newState); // To newState; mqttDisconnected once if it was connected
     void doBegin();
     void doEnd();
 #ifdef ESP32
@@ -400,10 +402,14 @@ private:
     DashioDevice *dashioDevice = nullptr;
     static bool oneSecond;
     int wifiConnectCount = 1;
+    // What the status callback was last told: nothing yet, wifiConnected, or wifiDisconnected for this outage
+    enum class Reported : uint8_t { nothing, connected, disconnected };
+    Reported reported = Reported::nothing;
     void (*wifiConnectCallback)(void) = nullptr; // Deprecated
     DashioTCP *tcpConnection = nullptr;
     DashioMQTT *mqttConnection = nullptr;
     void applyPowerSave();
+    void reportStatus(StatusCode statusCode);
 
 #ifdef ESP32
     static void wifiOneSecondTask(void *parameter);

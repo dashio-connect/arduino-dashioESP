@@ -111,6 +111,16 @@ void DashioWiFi::applyPowerSave() {
 #endif
 }
 
+void DashioWiFi::reportStatus(StatusCode statusCode) {
+    if (dashioDevice != nullptr) {
+        dashioDevice->onStatusCallback(statusCode);
+    } else if (mqttConnection != nullptr) { // TODO??? can remove in future
+        mqttConnection->dashioDevice->onStatusCallback(statusCode);
+    } else if (tcpConnection != nullptr) { // TODO??? can remove in future
+        tcpConnection->dashioDevice->onStatusCallback(statusCode);
+    }
+}
+
 void DashioWiFi::begin(char *ssid, char *password) {
 #ifdef ESP32
     // Again (new WiFi details from provisioning): mDNS must end while its network interface is still there. Ended
@@ -151,19 +161,18 @@ void DashioWiFi::run() {
             Serial.print(F("Connecting to Wi-Fi "));
             Serial.println(String(wifiConnectCount));
 
+            if (reported == Reported::connected) { // The connection dropped: once for each drop (F32)
+                reported = Reported::disconnected;
+                reportStatus(wifiDisconnected);
+            }
             if (mqttConnection != nullptr) {
-                mqttConnection->state = notReady;
+                mqttConnection->connectionLost(notReady);
             }
 
             if ((connectTimeoutS > 0) && (wifiConnectCount > connectTimeoutS)) { // If too many fails, restart the ESP32. Sometimes ESP32's WiFi gets tied up in a knot.
-                if (dashioDevice != nullptr) {
-                    dashioDevice->onStatusCallback(wifiDisconnected);
-                } else if (mqttConnection != nullptr) { // TODO??? can remove in future
-                    mqttConnection->dashioDevice->onStatusCallback(wifiDisconnected);
-                } else if (tcpConnection != nullptr) { // TODO??? can remove in future
-                    tcpConnection->dashioDevice->onStatusCallback(wifiDisconnected);
+                if (reported != Reported::disconnected) { // Never connected: the restart is the first the sketch hears
+                    reportStatus(wifiDisconnected);
                 }
-
                 ESP.restart();
             }
         } else {
@@ -178,13 +187,8 @@ void DashioWiFi::run() {
                     wifiConnectCallback();
                 }
 
-                if (dashioDevice != nullptr) {
-                    dashioDevice->onStatusCallback(wifiConnected);
-                } else if (mqttConnection != nullptr) { // TODO??? can remove in future
-                    mqttConnection->dashioDevice->onStatusCallback(wifiConnected);
-                } else if (tcpConnection != nullptr) { // TODO??? can remove in future
-                    tcpConnection->dashioDevice->onStatusCallback(wifiConnected);
-                }
+                reported = Reported::connected;
+                reportStatus(wifiConnected);
 
                 if (tcpConnection != nullptr) {
                     tcpConnection->begin();
@@ -616,6 +620,20 @@ void DashioMQTT::notifyStatus(StatusCode statusCode) {
     dashioDevice->onStatusCallback(statusCode);
 }
 
+// The connection is gone (the server or WiFi): mqttDisconnected once, if it was connected (F32). Not for end() or
+// closeForSleep(), which the sketch asked for
+void DashioMQTT::connectionLost(MQTTstate newState) {
+    bool wasConnected;
+    {
+        MQTT_LOCK;
+        wasConnected = (state == serverConnected) || (state == subscribed);
+        state = newState;
+    }
+    if (wasConnected) {
+        notifyStatus(mqttDisconnected); // Outside the lock: in task mode it takes it
+    }
+}
+
 void DashioMQTT::checkAndSendMQTTbuffer() {
     if (mqttSendBuffer.length() > 0) {
         unsigned long timeNow = millis();
@@ -962,6 +980,9 @@ void DashioMQTT::doBegin() {
     mqttClient.begin(mqttHost, mqttPort, wifiClient);
   
     setupLWT(); // Once the deviceID is known
+    if (mqttConnectCount > 0) { // A count left from before WiFi dropped would hold the login back up to 10 s and raise
+        mqttConnectCount = 0;   // a stray mqttDisconnected. A negative count is the certificate's backoff: kept
+    }
     state = disconnected;
 }
 
@@ -1163,10 +1184,8 @@ void DashioMQTT::service() {
             state = subscribed;
         }
         sendPending();
-    } else {
-        if ((state == serverConnected) or (state == subscribed)) {
-            state = disconnected;
-        }
+    } else if ((state == serverConnected) || (state == subscribed)) {
+        connectionLost(disconnected);
     }
 }
 
@@ -1365,10 +1384,8 @@ void DashioMQTT::run() {
 
         data.checkBuffer();
         checkAndSendMQTTbuffer();
-    } else {
-        if ((state == serverConnected) or (state == subscribed)) {
-            state = disconnected;
-        }
+    } else if ((state == serverConnected) || (state == subscribed)) {
+        connectionLost(disconnected);
     }
 }
 

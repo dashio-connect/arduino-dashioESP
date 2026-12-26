@@ -841,9 +841,9 @@ ble_con.sendMessage(dashDevice.getDebugLogMessage("Knob turned to " + String(kno
 | Status | When |
 |---|---|
 | <code>wifiConnected</code> | WiFi has connected (has an IP address) |
-| <code>wifiDisconnected</code> | WiFi has failed to connect for too long, just before the library restarts the device |
+| <code>wifiDisconnected</code> | WiFi has dropped: once for each drop. Also, if WiFi never connected, just before the library restarts the device (<code>connectTimeoutS</code>). <strong>Changed in 1.6.0</strong>: before, only before the restart |
 | <code>mqttConnected</code> | Logged in to the MQTT server |
-| <code>mqttDisconnected</code> | Still not logged in, after each 10 second retry |
+| <code>mqttDisconnected</code> | The connection to the MQTT server was lost, WiFi dropping included: once for each loss. Also after each 10 second retry while still not logged in. <strong>Changed in 1.6.0</strong>: before, only after the retries |
 | <code>mqttLoginRefused</code> | The MQTT server refused the login: the username or password is wrong, or a device certificate was refused. Only new login details fix it |
 | <code>bleConnected</code>, <code>bleDisconnected</code> | A phone connected over BLE, or disconnected. One for each phone |
 | <code>tcpConnected</code>, <code>tcpDisconnected</code> | An app connected over TCP, or disconnected. One for each connection |
