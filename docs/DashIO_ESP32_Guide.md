@@ -103,12 +103,13 @@ For an original ESP32, C3 or C6 (or an S3 with device certificates), also choose
 
 DashDevice dashDevice("ESP32_Type");
 DashBLE    ble_con(&dashDevice, true);
+DashWiFi   wifi; // For the device ID only: WiFi isn't started
 
 void setup() {
     Serial.begin(115200);
     
     ble_con.begin();
-    dashDevice.setup(ble_con.macAddress(), "Joe Name"); // unique deviceID, and device name
+    dashDevice.setup(wifi.macAddress(), "Joe Name"); // unique deviceID, and device name
 }
 
 void loop() {
@@ -126,11 +127,11 @@ By default, only one BLE client can connect at a time. However, you can set the 
 DashBLE    ble_con(&dashDevice, true, 3);
 ```
 
-<p>In the <code>setup()</code> function we start the BLE connection with <code>ble_conn.begin()</code>. For BLE connections we start the connection before <code>dashDevice.setup</code>. This is to make sure we get a sensible value for the mac address, which is then supplied to the device as a unique <em>device_ID</em>.</p>
+<p>In the <code>setup()</code> function we start the BLE connection with <code>ble_con.begin()</code>, then call the device setup function <code>dashDevice.setup(wifi.macAddress(), "Joe Name")</code> with two parameters that describe the device to the <strong>Dash</strong> app to allow it to uniquely identify and provide a name for each device.</p>
 
-<p>We call the device setup function <code>dashDevice.setup(ble_con.macAddress(), "Joe Name")</code> with two parameters that describe the device to the <strong>Dash</strong> app to allow it uniquely identify and provide a name for each device. </p>
+<p>The <em>device_ID</em> is the ESP32's WiFi MAC address, even in a sketch with only BLE: the <code>wifi</code> object is there just to read it, and WiFi isn't started. The WiFi MAC address is fixed in the chip, so a device keeps the same ID when you add TCP or MQTT later, as the rest of this guide and the examples do. (<code>ble_con.macAddress()</code>, the Bluetooth address, still works, but it's a different address: a device that used it gets a new ID if it changes to the WiFi MAC address.)</p>
 
-<p>This device is discoverable by the <strong>Dash</strong> app. You can also discover your IoT device using a third party BLE scanner (e.g. "BlueCap" or "nRF Connect"). The BLE advertised name of your IoT device will be a concatentation of "DashIO_" and the <em>device_type</em>.</p>
+<p>This device is discoverable by the <strong>Dash</strong> app. You can also discover your IoT device using a third party BLE scanner (e.g. "BlueCap" or "nRF Connect"). The BLE advertised name of your IoT device will be a concatenation of "DashIO_" and the <em>device_type</em>.</p>
 
 <p>Setup the Arduino IDE serial monitor to 115200 baud and run the above code. Then run the <strong>Dash</strong> app on your mobile device and you will see connection "WHO" messages on the Arduino serial monitor as the Dash app detects and communicates with your IoT device.</p>
 
@@ -155,6 +156,7 @@ On boards where the serial monitor uses the ESP32's own USB port (ESP32-S3, C3 a
 
 DashDevice dashDevice("ESP32_Type");
 DashBLE    ble_con(&dashDevice, true);
+DashWiFi   wifi; // For the device ID only: WiFi isn't started
 
 bool oneSecond = false; // Set by timer every second.
 
@@ -169,7 +171,7 @@ void setup() {
     Serial.begin(115200);
     
     ble_con.begin();
-    dashDevice.setup(ble_con.macAddress(), "Joe Name"); // unique deviceID, and device name
+    dashDevice.setup(wifi.macAddress(), "Joe Name"); // unique deviceID, and device name
 
     // Setup 1 second timer task
     xTaskCreate(
@@ -224,6 +226,7 @@ Continuing with the BLE example, in the Arduino code we need to respond to messa
 
 DashDevice dashDevice("ESP32_Type");
 DashBLE    ble_con(&dashDevice, true);
+DashWiFi   wifi; // For the device ID only: WiFi isn't started
 
 void processIncomingMessage(MessageData * messageData) {
     switch (messageData->control) {
@@ -241,7 +244,7 @@ void setup() {
     
     ble_con.setCallback(&processIncomingMessage);
     ble_con.begin();
-    dashDevice.setup(ble_con.macAddress(), "Joe Name"); // unique deviceID, and device name
+    dashDevice.setup(wifi.macAddress(), "Joe Name"); // unique deviceID, and device name
 }
 
 void loop() {
@@ -260,6 +263,7 @@ void loop() {
 
 DashDevice dashDevice("ESP32_Type");
 DashBLE    ble_con(&dashDevice, true);
+DashWiFi   wifi; // For the device ID only: WiFi isn't started
 
 int dialValue = 0;
 
@@ -293,7 +297,7 @@ void setup() {
     
     ble_con.setCallback(&processIncomingMessage);
     ble_con.begin();
-    dashDevice.setup(ble_con.macAddress(), "Joe Name"); // unique deviceID, and device name
+    dashDevice.setup(wifi.macAddress(), "Joe Name"); // unique deviceID, and device name
 }
 
 void loop() {
