@@ -1,5 +1,5 @@
 /*
- DashioBLE_sec_ESP.cpp - session security S1 and S2 on BLE (DashioBLE::setSecurity()), ESP32. New in 1.6.0.
+ DashioBLE_sec_ESP.cpp - session security S1 and S2 on BLE (DashioBLE::setSecurity()), ESP32. New in 1.5.0.
  Only linked into a sketch that calls setSecurity().
 
  As esp-idf-dashio's DashBLE and DashioGeneric's DashioBLE: WHO, CONNECT, SEC and ENC are always handled; anything

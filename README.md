@@ -32,15 +32,25 @@ The **Dash** app is free and available for both Apple and Android devices. Use i
 
 ## Release Notes
 
-### 1.6.0 (unreleased)
+### 1.5.0 (unreleased)
 
 Requires **Dashio** 1.3.0 or later.
 
+- New, ESP32: *DashioMQTT::enableCertCheck()* checks the MQTT server's certificate (ISRG Root X1, Let's Encrypt), so your Dash login only goes to the real **dash** server. Off unless the sketch calls it; about 2 KB of flash when it does. See *Checking the Server's Certificate* in the ESP32 guide.
+- New, ESP32: *DashioMQTT::enableServerClock()* sets the clock (UTC) from the **dash** server each time the MQTT connection is made, instead of the clock code the guide used to show. The clock message still reaches the sketch as *dashClock*. Off unless the sketch calls it. See *Setting the Clock from the Dash Server* in the ESP32 guide. The DashIO_ESP32 example now uses it instead of NTP.
+- ESP32: without *enableCertCheck()*, a warning is printed once after start that the server's certificate isn't checked. *dashDevice.setSecurityWarnings(false)* turns it off.
+- TCP: with message printing on, a connection refused because every TCP client is taken is now reported (*TCP connection refused: no free client slot*). Before, the Dash app just couldn't connect, for example while the Dash app on a computer held the only client. The DashIO_ESP32 example allows 2 TCP clients.
+- Passwords are no longer printed: provisioning prints \*\*\*\* for the WiFi and Dash passwords, and *printMessages* shows \*\*\*\* in the app's setup messages.
+- Provisioning: an SSID, username or password of the longest length allowed (32 characters, or 64 for a WiFi password) lost its last character when read back after a restart, so the device couldn't join the WiFi or log in; now kept whole. A field from the **Dash** app longer than that is cut to fit, where before it wrote past the end of its buffer. A device name is cut to 32 characters when set, as it's kept.
+- The software guides say the layout revision (*CONFIG_REV*) is optional: with **Dashio** 1.3.0 the **Dash** app sees a changed layout by itself.
+- ESP32-S3, C3 and C6: fix BLE messages longer than two BLE packets (such as large layouts) being sent wrong.
+- ESP32-S3, C3 and C6: a BLE notification now waits for free BLE buffers, instead of NimBLE crashing and restarting the ESP32 when many messages arrive at once.
+- The ESP32 guide explains the partition scheme: on an original ESP32, C3 or C6 the larger examples need a scheme with more room for the app, for example Minimal SPIFFS. On the S3 they fit the default scheme (DashIO_ESP32 uses about 97% of it), except DashIO_ESP32_Certificates, which needs Minimal SPIFFS there too.
 - New, ESP32: *DashioProvision::enableEncryption()* keeps the WiFi and Dash passwords encrypted in flash (AES-256-GCM, under a random key made for each device). Passwords already stored are encrypted the first time the sketch starts with it, and the WiFi driver's own plain copy of the WiFi password is turned off (*WiFi.persistent(false)*) and erased. Off unless the sketch calls it; about 6 KB of flash and 600 bytes of RAM when it does. A sketch built without it can't read encrypted passwords, so the device must be provisioned again. See *Keeping the Passwords Encrypted* in the ESP32 guide.
 - New, ESP32: *DashioBLE::setSecurity(DASH_SEC_ENCRYPT_ONLY)* turns on BLE session security S1: the **Dash** app and the device agree a key for each connection, the app sends passwords encrypted, and only an app that passes the key exchange can use the device. Replaces the passkey when on. Off unless the sketch calls it; about 14 KB of flash and 600 bytes of RAM when it does. See *BLE Session Security* in the ESP32 guide.
 - New, ESP32: *DashioTCP::setSecurity(DASH_SEC_ENCRYPT_ONLY)* turns on TCP session security: the same key exchange as BLE, then every message encrypted, both ways; before it, only WHO is answered. Off unless the sketch calls it; about 17 KB of flash, or 6.5 KB beside BLE session security, when it does. See *TCP Session Security* in the ESP32 guide.
 - New, ESP32: S2, per-device keys. *setSecurity(DASH_SEC_ENCRYPT_AND_KEY)* on BLE or TCP: the device makes a key of its own and gives it to the **Dash** server at each MQTT login, and once the server has confirmed it, only apps on the device's Dash account (or one shared with it) can pass the key exchange. S1 until then. The keys are kept encrypted in flash; another Dash account set from the app forgets them, and *DashioProvision::forgetS2Keys()* does too. Off unless the sketch asks for it; about 7.5 KB of flash on top of BLE and TCP session security when it does. See *Per-Device Keys (S2)* in the ESP32 guide.
-- ESP32: security warnings. A sketch without BLE session security, TCP session security or *enableEncryption()* gets a warning in the serial monitor, once after start, naming the call that turns it on; with S1, S2 is recommended. As 1.5.0's certificate warning (whose text now names *mqtt_con*, as the examples do), *dashDevice.setSecurityWarnings(false)* turns them off. They cost 150 to 510 bytes of flash. See *Security Warnings* in the ESP32 guide.
+- ESP32: security warnings. A sketch without BLE session security, TCP session security or *enableEncryption()* gets a warning in the serial monitor, once after start, naming the call that turns it on; with S1, S2 is recommended. As the certificate warning above (whose text names *mqtt_con*, as the examples do), *dashDevice.setSecurityWarnings(false)* turns them off. They cost 150 to 510 bytes of flash. See *Security Warnings* in the ESP32 guide.
 - ESP32: fix new WiFi details set from the **Dash** app (provisioning) crashing and restarting the ESP32 when it reconnected, with TCP in the sketch: mDNS is now stopped before the WiFi restarts.
 - The ESP32 guide has a board table (*Boards*): connections, BLE stack, partition scheme and the examples' sizes for each ESP32.
 - New, ESP32: *DashioMQTT::enableLayoutUpload()* sends a store and forward device's layout to the **dash** server in acknowledged pieces of 1000 characters (*DATA CFG SVR_UPD*), so a layout of any size reaches it. Without it, the layout goes in one message as before, and one over about 1890 characters isn't sent: the serial monitor's message now names the call. Off unless the sketch calls it; about 2.4 KB of flash when it does. See *Sending the Layout to the Dash Server* in the ESP32 guide.
@@ -61,21 +71,6 @@ Requires **Dashio** 1.3.0 or later.
 - Alarms sent while the MQTT connection is down are no longer lost: up to 4 are held (the oldest dropped) and sent after *WHO* at the next login, which is tried straight away. Both *sendAlarmMessage()* and *sendMessage(message, alarm_topic)*. About 600 bytes of flash and 20 bytes of RAM.
 - Provisioning: the app's *NAME ?* brings back the sketch's own name (the *deviceName* in the *DeviceData* given to *load()*), and the device type is stored, so a name set from the app is forgotten when firmware with another device type starts (the logins are kept; a device from an earlier release keeps its name). See *The Device Name* in the ESP32 and ESP8266 guides.
 - ESP32 guide, *Boards*: on an ESP32-S3, C3 or C6 using its own USB port for *Serial*, *Serial.setTxTimeoutMs(0)* stops a sketch that prints a lot from slowing down while no serial monitor is open.
-
-### 1.5.0 (unreleased)
-
-Requires **Dashio** 1.3.0 or later.
-
-- New, ESP32: *DashioMQTT::enableCertCheck()* checks the MQTT server's certificate (ISRG Root X1, Let's Encrypt), so your Dash login only goes to the real **dash** server. Off unless the sketch calls it; about 2 KB of flash when it does. See *Checking the Server's Certificate* in the ESP32 guide.
-- New, ESP32: *DashioMQTT::enableServerClock()* sets the clock (UTC) from the **dash** server each time the MQTT connection is made, instead of the clock code the guide used to show. The clock message still reaches the sketch as *dashClock*. Off unless the sketch calls it. See *Setting the Clock from the Dash Server* in the ESP32 guide. The DashIO_ESP32 example now uses it instead of NTP.
-- ESP32: without *enableCertCheck()*, a warning is printed once after start that the server's certificate isn't checked. *dashDevice.setSecurityWarnings(false)* turns it off.
-- TCP: with message printing on, a connection refused because every TCP client is taken is now reported (*TCP connection refused: no free client slot*). Before, the Dash app just couldn't connect, for example while the Dash app on a computer held the only client. The DashIO_ESP32 example allows 2 TCP clients.
-- Passwords are no longer printed: provisioning prints \*\*\*\* for the WiFi and Dash passwords, and *printMessages* shows \*\*\*\* in the app's setup messages.
-- Provisioning: an SSID, username or password of the longest length allowed (32 characters, or 64 for a WiFi password) lost its last character when read back after a restart, so the device couldn't join the WiFi or log in; now kept whole. A field from the **Dash** app longer than that is cut to fit, where before it wrote past the end of its buffer. A device name is cut to 32 characters when set, as it's kept.
-- The software guides say the layout revision (*CONFIG_REV*) is optional: with **Dashio** 1.3.0 the **Dash** app sees a changed layout by itself.
-- ESP32-S3, C3 and C6: fix BLE messages longer than two BLE packets (such as large layouts) being sent wrong.
-- ESP32-S3, C3 and C6: a BLE notification now waits for free BLE buffers, instead of NimBLE crashing and restarting the ESP32 when many messages arrive at once.
-- The ESP32 guide explains the partition scheme: on an original ESP32, C3 or C6 the larger examples need a scheme with more room for the app, for example Minimal SPIFFS. On the S3 they fit the default scheme, but DashIO_ESP32 uses about 97% of it.
 
 ### 1.4.1 (11 December 2026)
 

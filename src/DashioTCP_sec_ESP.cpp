@@ -1,5 +1,5 @@
 /*
- DashioTCP_sec_ESP.cpp - TCP session security (S3 on TCP, DashioTCP::setSecurity()), ESP32. New in 1.6.0.
+ DashioTCP_sec_ESP.cpp - TCP session security (S3 on TCP, DashioTCP::setSecurity()), ESP32. New in 1.5.0.
  Only linked into a sketch that calls setSecurity().
 
  As esp-idf-dashio's and DashioGeneric's DashTCP (dashio-connect/dash#224): WHO is answered whatever the session; the

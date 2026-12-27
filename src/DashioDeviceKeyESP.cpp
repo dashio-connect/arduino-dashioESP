@@ -1,5 +1,5 @@
 /*
- DashioDeviceKeyESP.cpp - data kept encrypted in NVS under the device's key, ESP32. New in 1.6.0. Only linked into a
+ DashioDeviceKeyESP.cpp - data kept encrypted in NVS under the device's key, ESP32. New in 1.5.0. Only linked into a
  sketch that keeps its passwords encrypted (DashioProvision::enableEncryption()) or uses S2.
 
  Each item is an NVS blob: a format byte, a 12-byte random nonce, the 16-byte GCM tag and the ciphertext, encrypted

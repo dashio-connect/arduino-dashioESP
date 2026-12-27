@@ -63,7 +63,7 @@ struct DashSecretOps {
 };
 #endif
 
-// New in 1.6.0. Erases everything the device has stored and restarts. On the ESP32: the whole NVS partition, so the
+// New in 1.5.0. Erases everything the device has stored and restarts. On the ESP32: the whole NVS partition, so the
 // provisioning (name, WiFi, Dash login), the passwords' key, S2's keys, BLE bonds and the sketch's own Preferences
 // too. On the ESP8266: the provisioning and the WiFi settings. The firmware stays. For a sketch's own reset, e.g. a
 // long button press. The Dash app's factory reset (RST FRST) calls it after dashProvision.enableReset()
@@ -84,15 +84,15 @@ public:
     void load(void (*_onProvisionCallback)(ConnectionType connectionType, const String& message, bool commsChanged));
     void load(DeviceData *defaultDeviceData, void (*_onProvisionCallback)(ConnectionType connectionType, const String& message, bool commsChanged));
     void save();
-    // Handles the provisioning messages: NAME, WIFI, DASHIO, TCP. New in 1.6.0: RST and RST FRST after
+    // Handles the provisioning messages: NAME, WIFI, DASHIO, TCP. New in 1.5.0: RST and RST FRST after
     // enableReset(); PROV, the app's provisioning menu, for the library's own settings (BLE Button Enable,
     // ble_con.enableButton())
     void processMessage(MessageData *connection);
-    // New in 1.6.0. processMessage() handles the app's reset and factory reset: RST (replies, then restarts 2 s
+    // New in 1.5.0. processMessage() handles the app's reset and factory reset: RST (replies, then restarts 2 s
     // later) and RST FRST (replies, then dashFactoryReset() 2 s later). For a sketch that passes them on (no
     // case resetDevice of its own). Without it they're left to the sketch, as before
     void enableReset();
-    // New in 1.6.0. The app's provisioning menu (PROV) reaches the sketch's callback as provisionDevice, for a sketch
+    // New in 1.5.0. The app's provisioning menu (PROV) reaches the sketch's callback as provisionDevice, for a sketch
     // with settings of its own there. ble_con.enableButton() and the other features that read messages of their own
     // turn it on too. Inline, so a sketch that doesn't call it has none of it
     void enableProvisioningMenu() {
@@ -108,14 +108,14 @@ public:
 #endif
     void setTCPport(const String &portStr);
 #ifdef ESP32
-    // New in 1.6.0. Keeps the WiFi and Dash passwords encrypted (AES-256-GCM) under a random key made for this device
+    // New in 1.5.0. Keeps the WiFi and Dash passwords encrypted (AES-256-GCM) under a random key made for this device
     // and kept apart from them. Call in setup(), before load(). Passwords already stored are encrypted at the next
     // load(), and the WiFi driver's own plain copy of the WiFi password is turned off (WiFi.persistent(false)) and
     // erased: call it before anything starts the WiFi. The device name, WiFi SSID and Dash username stay as they are.
     // A sketch rebuilt without this call finds no passwords and needs provisioning again. It stops casual reads of the
     // flash, not a full flash dump: see the guide.
     void enableEncryption();
-    // New in 1.6.0. Forgets S2's keys (e.g. on a long button press, if the owner has lost the Dash account): back to S1
+    // New in 1.5.0. Forgets S2's keys (e.g. on a long button press, if the owner has lost the Dash account): back to S1
     // until the Dash server confirms a new key. Only for a sketch with S2 (setSecurity(DASH_SEC_ENCRYPT_AND_KEY)).
 #ifndef CONFIG_IDF_TARGET_ESP32H2
     bool forgetS2Keys();

@@ -1,5 +1,5 @@
 /*
- dashio_s2_esp.h - DashioESP's own: S2, per-device keys through the Dash server, ESP32. New in 1.6.0.
+ dashio_s2_esp.h - DashioESP's own: S2, per-device keys through the Dash server, ESP32. New in 1.5.0.
 
  Reached only through dashS2, set by dashEnableS2() (DashioS2ESP.cpp) when BLE or TCP is set to S2, so a sketch
  without S2 carries none of it. Not for sketches: the names here may change.

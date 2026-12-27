@@ -1,5 +1,5 @@
 /*
- DashioCertESP.cpp - device certificate login (L1) for DashioMQTT on the ESP32. New in 1.6.0.
+ DashioCertESP.cpp - device certificate login (L1) for DashioMQTT on the ESP32. New in 1.5.0.
  Only linked into a sketch that calls DashioMQTT::enableCertificates().
 
  The device logs in to the Dash server with its owner's password, asks the server to sign a request for a key it makes

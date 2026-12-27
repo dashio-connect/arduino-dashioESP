@@ -89,7 +89,7 @@ void dashEnableS2();
 // dashDevice.setSecurityWarnings(false). Text only: a warning references no feature code
 void dashSecurityWarning(bool &warned, const char *text);
 
-// New in 1.6.0. Firmware updates from the Dash app: the app pushes new firmware over BLE, TCP or MQTT, or has the
+// New in 1.5.0. Firmware updates from the Dash app: the app pushes new firmware over BLE, TCP or MQTT, or has the
 // device fetch it from the Dash server. Needs DASH_FIRMWARE_DESC at file scope and dashEnableFirmwareUpdates() in
 // setup(), before the connections' begin(). See the guide
 struct DashFirmwareDesc { // As esp-idf-dashio's: straight after esp_app_desc_t, at offset 288 of the .bin
@@ -198,7 +198,7 @@ public:
     
     void end();
 #ifdef ESP32
-    // New in 1.6.0. TCP session security (S3 on TCP): the Dash app and the device agree a key for each connection,
+    // New in 1.5.0. TCP session security (S3 on TCP): the Dash app and the device agree a key for each connection,
     // as BLE's S1 does, and every message after that is encrypted, both ways. Before it, only WHO is answered. Call
     // before WiFi connects with DASH_SEC_ENCRYPT_ONLY, or DASH_SEC_ENCRYPT_AND_KEY for S2: the same, with a key for
     // this device from the Dash server instead of the built-in one, so only apps on the owner's account (or one shared
@@ -355,18 +355,18 @@ public:
     // for Event Logs and Time Graphs. The reply still reaches the incoming message callback as dashClock. Call in
     // setup(). Without it the sketch asks for the time itself, as before 1.5.0.
     void enableServerClock();
-    // New in 1.6.0. When the Dash server asks a store and forward device for its layout, sends it in acknowledged
+    // New in 1.5.0. When the Dash server asks a store and forward device for its layout, sends it in acknowledged
     // pieces, so a layout of any size reaches the server. Without it, the layout goes in one message, and one over about
     // 1890 characters isn't sent. Call in setup(), before wifi.begin()
     void enableLayoutUpload();
-    // New in 1.6.0. Store and forward done by the library: at each login it asks the Dash server to hold the Dash
+    // New in 1.5.0. Store and forward done by the library: at each login it asks the Dash server to hold the Dash
     // app's commands while the device is away (STE SAF), and once the held commands have been to the incoming
     // message callback (the server's SAF END, or 5 s without one) the status callback gets safEnded: send your
     // controls' states then, so the server keeps them, and a device that connects now and then can disconnect.
     // Includes enableLayoutUpload(). Call in setup(), before wifi.begin()
     void enableStoreAndForward();
 #ifndef CONFIG_IDF_TARGET_ESP32H2
-    // New in 1.6.0. Device certificate login: the device logs in to the Dash server with its own certificate instead
+    // New in 1.5.0. Device certificate login: the device logs in to the Dash server with its own certificate instead
     // of its owner's password. It logs in with the password the first time, asks the server for a certificate for a
     // key it makes and keeps (sealed under the device's key, as enableEncryption()'s passwords), then logs in on port
     // 8885 with that. Once the certificate has worked the Dash password is erased, and the certificate is renewed by
@@ -543,7 +543,7 @@ public:
     void advertise();
     bool isConnected();
     void setPassKey(uint32_t _passKey);
-    // New in 1.6.0. BLE Button Enable, the Dash app's setting (in its provisioning menu, with BBE in the layout's
+    // New in 1.5.0. BLE Button Enable, the Dash app's setting (in its provisioning menu, with BBE in the layout's
     // deviceSetup): while it's on, BLE is off (not advertising) until the button is pressed, then on for timeoutS
     // seconds, and for that long after the last phone disconnects; a press while it's on turns it off. While it's
     // off, BLE is always on. The setting is saved; defaultOn is its value until the app first sets it. pin is a button
@@ -552,11 +552,11 @@ public:
     // setting reaches it through dashProvision.processMessage(). Turned on over BLE, it applies once the phone
     // disconnects
     void enableButton(int pin, bool defaultOn = false, uint16_t timeoutS = 30, bool holdToFactoryReset = false);
-    // New in 1.6.0. A press of a button that enableButton() doesn't read (pin -1): call it once per press
+    // New in 1.5.0. A press of a button that enableButton() doesn't read (pin -1): call it once per press
     void buttonPressed();
-    // New in 1.6.0. Whether BLE is on now (advertising or connected): false while BLE Button Enable holds it off
+    // New in 1.5.0. Whether BLE is on now (advertising or connected): false while BLE Button Enable holds it off
     bool isOn();
-    // New in 1.6.0. Session security S1: the Dash app and the device agree a key for each connection (X25519, then
+    // New in 1.5.0. Session security S1: the Dash app and the device agree a key for each connection (X25519, then
     // AES-256-GCM), the app sends passwords encrypted, and only an app that passes the key exchange gets anything
     // but WHO. Call before begin() with DASH_SEC_ENCRYPT_ONLY, or DASH_SEC_ENCRYPT_AND_KEY for S2: the same, with a
     // key for this device from the Dash server instead of the built-in one, so only apps on the owner's account (or

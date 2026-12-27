@@ -1,6 +1,6 @@
 /*
  * Dash demonstration project for an ESP32 that logs in to the Dash server with its own certificate (New in DashioESP
- * 1.6.0): BLE for setting it up from the Dash app (provisioning), and MQTT through the Dash server.
+ * 1.5.0): BLE for setting it up from the Dash app (provisioning), and MQTT through the Dash server.
  *
  * mqtt_con.enableCertificates(dashProvision) does it all (see "Device Certificates" in the guide):
  * 1. The first login is with the Dash username and password, set from the app.

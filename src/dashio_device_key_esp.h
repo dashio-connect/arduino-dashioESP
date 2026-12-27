@@ -1,5 +1,5 @@
 /*
- dashio_device_key_esp.h - DashioESP's own: data kept encrypted in NVS under the device's key, ESP32. New in 1.6.0.
+ dashio_device_key_esp.h - DashioESP's own: data kept encrypted in NVS under the device's key, ESP32. New in 1.5.0.
  Used by DashioSecretsESP.cpp (the passwords, S4) and DashioS2ESP.cpp (S2's keys). Not for sketches.
 
  MIT License, Copyright (c) 2026 Craig Tuffnell, DashIO Connect Limited (see DashioESP.h)

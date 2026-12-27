@@ -756,11 +756,11 @@ To provision your device, run the <strong>Dash</strong> app and tap the <img src
 <p>The name set from the <strong>Dash</strong> app is kept with the other provisioning data. Two things bring back the sketch's own name, the <code>deviceName</code> in the <code>DeviceData</code> passed to <code>dashProvision.load()</code>:</p>
 
 - The app sends <code>?</code> as the name.
-- Firmware with a different device type (the type given to <code>DashDevice</code>) starts on the device. A name chosen for the old product is forgotten, so the new firmware shows its own. The WiFi and Dash logins are kept. A device updated from a release before 1.6.0 has no type stored, so it keeps its name.
+- Firmware with a different device type (the type given to <code>DashDevice</code>) starts on the device. A name chosen for the old product is forgotten, so the new firmware shows its own. The WiFi and Dash logins are kept. A device updated from a release before 1.5.0 has no type stored, so it keeps its name.
 
 <h3 id="toc_prov_reset">Reset and Factory Reset</h3>
 
-<p>The <strong>Dash</strong> app's provisioning menu also has a "Reset Device" button, and a factory reset. <strong>New in 1.6.0:</strong> the provisioning library can handle both. Call <code>enableReset()</code> in <code>setup()</code>, and <code>dashProvision.processMessage()</code> handles them when your callback passes them on (as the <code>default:</code> above does):</p>
+<p>The <strong>Dash</strong> app's provisioning menu also has a "Reset Device" button, and a factory reset. <strong>New in 1.5.0:</strong> the provisioning library can handle both. Call <code>enableReset()</code> in <code>setup()</code>, and <code>dashProvision.processMessage()</code> handles them when your callback passes them on (as the <code>default:</code> above does):</p>
 
 <div><pre><code class="language-none">dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
 dashProvision.enableReset();
@@ -773,7 +773,7 @@ dashProvision.enableReset();
 
 <p>To factory reset from your own code, for example on a long press of a button, call <code>dashFactoryReset()</code>. It erases the same things and restarts straight away.</p>
 
-<p>Without <code>enableReset()</code>, <code>processMessage()</code> leaves the reset alone, as before 1.6.0, and the sketch can handle it itself. A <code>case resetDevice:</code> in its callback comes before the <code>default:</code>, so <code>dashProvision</code> never sees the message (even with <code>enableReset()</code>). A factory reset then arrives as <code>resetDevice</code> with <code>idStr</code> <code>"FRST"</code>:</p>
+<p>Without <code>enableReset()</code>, <code>processMessage()</code> leaves the reset alone, as before 1.5.0, and the sketch can handle it itself. A <code>case resetDevice:</code> in its callback comes before the <code>default:</code>, so <code>dashProvision</code> never sees the message (even with <code>enableReset()</code>). A factory reset then arrives as <code>resetDevice</code> with <code>idStr</code> <code>"FRST"</code>:</p>
 
 ```
 void processIncomingMessage(MessageData * messageData) {

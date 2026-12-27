@@ -1,5 +1,5 @@
 /*
- DashioS2ESP.cpp - S2, per-device keys through the Dash server (decision 45), ESP32. New in 1.6.0. Only linked into a
+ DashioS2ESP.cpp - S2, per-device keys through the Dash server (decision 45), ESP32. New in 1.5.0. Only linked into a
  sketch that sets BLE or TCP to DASH_SEC_ENCRYPT_AND_KEY.
 
  At each MQTT login the device sends a new or unconfirmed key (SEC KEY) on the announce topic; the server echoes it

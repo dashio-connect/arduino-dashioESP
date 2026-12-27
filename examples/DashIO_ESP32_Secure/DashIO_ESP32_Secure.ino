@@ -1,5 +1,5 @@
 /*
- * Dash demonstration project for an ESP32 with DashIO's security features turned on (New in DashioESP 1.6.0): BLE, TCP
+ * Dash demonstration project for an ESP32 with DashIO's security features turned on (New in DashioESP 1.5.0): BLE, TCP
  * on the local network and MQTT through the Dash server, as one device, with its WiFi and Dash logins and its name set
  * from the Dash app (provisioning).
  *

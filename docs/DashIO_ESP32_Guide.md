@@ -63,7 +63,7 @@ Things to know:
 - The ESP32-H2 (BLE only, no WiFi) isn't supported in this release.
 - On an ESP32-S3, C3 or C6 whose serial monitor is the chip's own USB port (<em>USB CDC On Boot</em> enabled), <code>Serial</code> waits for each message to be read. With the board plugged in to a computer but no serial monitor open, a sketch that prints a lot (such as the library's debug output for each message) can slow <code>loop()</code> until the app's messages time out. Add <code>Serial.setTxTimeoutMs(0);</code> after <code>Serial.begin()</code> so <code>Serial</code> drops what nobody reads. Boards with a separate USB-to-serial chip, like most original ESP32 boards, aren't affected.
 - The security features share their code (the crypto library and its random-number generator), so together they cost less than the sum of each alone. A sketch with BLE, TCP, MQTT and provisioning grows by about 32 KB of flash and 800 bytes of RAM with all of them on (encrypted passwords, the certificate check, the server clock, and S2 on BLE and TCP). Its free heap with MQTT connected falls by about 3.5 KB, and the lowest it reaches while connecting by about 6 KB on an original ESP32 and 7.5 KB on an ESP32-S3 (to about 25 KB and 13 KB): leave room for that in a sketch that uses a lot of RAM.
-- This release was tested on an original ESP32 and an ESP32-S3; the ESP32-C6 with 1.5.0. The ESP32-C3 and ESP32-S2 builds are checked, but haven't been run.
+- This release was tested on an original ESP32 and an ESP32-S3; the ESP32-C6 with an earlier build of it, before the session security features. The ESP32-C3 and ESP32-S2 builds are checked, but haven't been run.
 
 <h3 id="toc_5">PlatformIO</h3>
 
@@ -311,7 +311,7 @@ The mobile device will then require you to enter the passkey when it first conne
 
 <h3 id="toc_ble_sec">BLE Session Security</h3>
 
-<p><strong>New in 1.6.0.</strong> Without security, any phone in range can connect to your IoT device over BLE, and what's sent, passwords included when you provision the device, can be read by anyone listening. Session security (S1) fixes both: the <strong>Dash</strong> app and the IoT device agree a key for each connection, the app sends passwords encrypted, and only an app that passes the key exchange can use the device. Call <code>setSecurity()</code> in <code>setup()</code>, before <code>begin()</code>:</p>
+<p><strong>New in 1.5.0.</strong> Without security, any phone in range can connect to your IoT device over BLE, and what's sent, passwords included when you provision the device, can be read by anyone listening. Session security (S1) fixes both: the <strong>Dash</strong> app and the IoT device agree a key for each connection, the app sends passwords encrypted, and only an app that passes the key exchange can use the device. Call <code>setSecurity()</code> in <code>setup()</code>, before <code>begin()</code>:</p>
 
 <div><pre><code class="language-none">ble_con.setCallback(&amp;processIncomingMessage);
 ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY);
@@ -333,7 +333,7 @@ ble_con.begin();
 
 <h3 id="toc_ble_button">BLE Button Enable</h3>
 
-<p><strong>New in 1.6.0.</strong> BLE lets anyone nearby find the device. With BLE Button Enable on, BLE stays off until someone presses a button on the device, then stays on long enough to connect. It's a setting in the <strong>Dash</strong> app's provisioning menu: the layout's provisioning setup must offer <strong>BBE</strong>. To give the device the button, call <code>enableButton()</code> in <code>setup()</code>, before <code>begin()</code>:</p>
+<p><strong>New in 1.5.0.</strong> BLE lets anyone nearby find the device. With BLE Button Enable on, BLE stays off until someone presses a button on the device, then stays on long enough to connect. It's a setting in the <strong>Dash</strong> app's provisioning menu: the layout's provisioning setup must offer <strong>BBE</strong>. To give the device the button, call <code>enableButton()</code> in <code>setup()</code>, before <code>begin()</code>:</p>
 
 <div><pre><code class="language-none">ble_con.enableButton(0); // The BOOT button: GPIO 0 on most ESP32 boards
 ble_con.begin();
@@ -478,7 +478,7 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 
 <h3 id="toc_tcp_sec">TCP Session Security</h3>
 
-<p><strong>New in 1.6.0.</strong> Without security, anything on your local network can connect to your IoT device over TCP and read or send its messages. TCP session security uses the same key exchange as BLE session security, and after it every message is encrypted, both ways. Before it, the IoT device answers only WHO. Call <code>setSecurity()</code> in <code>setup()</code>, before <code>wifi.begin()</code>:</p>
+<p><strong>New in 1.5.0.</strong> Without security, anything on your local network can connect to your IoT device over TCP and read or send its messages. TCP session security uses the same key exchange as BLE session security, and after it every message is encrypted, both ways. Before it, the IoT device answers only WHO. Call <code>setSecurity()</code> in <code>setup()</code>, before <code>wifi.begin()</code>:</p>
 
 <div><pre><code class="language-none">tcp_con.setCallback(&amp;processIncomingMessage);
 tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY);
@@ -644,7 +644,7 @@ For the next step, you will need to setup your **Dash** app with Dial and Knob c
 
 <h3 id="toc_dev_cert">Device Certificates</h3>
 
-<p><strong>New in 1.6.0.</strong> Normally the IoT device logs in to the <strong>Dash</strong> server with your Dash username and password, kept on the device. With a certificate, it logs in with an identity of its own instead, and your password is erased from it. A lost, sold or opened device then holds no account password, and you can cut off that one device by revoking its certificate, without changing your password. Call <code>enableCertificates()</code> in <code>setup()</code>, after <code>dashProvision.load()</code> and before <code>wifi.begin()</code>:</p>
+<p><strong>New in 1.5.0.</strong> Normally the IoT device logs in to the <strong>Dash</strong> server with your Dash username and password, kept on the device. With a certificate, it logs in with an identity of its own instead, and your password is erased from it. A lost, sold or opened device then holds no account password, and you can cut off that one device by revoking its certificate, without changing your password. Call <code>enableCertificates()</code> in <code>setup()</code>, after <code>dashProvision.load()</code> and before <code>wifi.begin()</code>:</p>
 
 <div><pre><code class="language-none">mqtt_con.setup(dashProvision.dashUserName, dashProvision.dashPassword);
 mqtt_con.enableCertificates(dashProvision);
@@ -749,7 +749,7 @@ void onStatusCallback(StatusCode statusCode) {
 <div><pre><code class="language-none">Layout is 2836 bytes, over the 1887 bytes that can be sent to the Dash server: not sent. Call mqtt_con.enableLayoutUpload() to send it in pieces (see the guide)
 </code></pre></div>
 
-<p><strong>New in 1.6.0.</strong> Call <code>enableLayoutUpload()</code> in <code>setup()</code>, before <code>wifi.begin()</code>, and the layout goes to the server in pieces of 1000 characters, each one checked and acknowledged by the server, so a layout of any size gets there:</p>
+<p><strong>New in 1.5.0.</strong> Call <code>enableLayoutUpload()</code> in <code>setup()</code>, before <code>wifi.begin()</code>, and the layout goes to the server in pieces of 1000 characters, each one checked and acknowledged by the server, so a layout of any size gets there:</p>
 
 <div><pre><code class="language-none">mqtt_con.enableLayoutUpload();
 </code></pre></div>
@@ -764,7 +764,7 @@ void onStatusCallback(StatusCode statusCode) {
 
 <h3 id="toc_saf">Store and Forward</h3>
 
-<p><strong>New in 1.6.0.</strong> A device that's only on the <strong>Dash</strong> server now and then (to save power, or over a costly connection) can still be controlled from the app while it's away: the server holds the app's commands, sends them when the device next connects, and keeps the device's last states for the app to show. The library can do its side for you:</p>
+<p><strong>New in 1.5.0.</strong> A device that's only on the <strong>Dash</strong> server now and then (to save power, or over a costly connection) can still be controlled from the app while it's away: the server holds the app's commands, sends them when the device next connects, and keeps the device's last states for the app to show. The library can do its side for you:</p>
 
 <div><pre><code class="language-none">mqtt_con.enableStoreAndForward(); // In setup(), before wifi.begin()
 </code></pre></div>
@@ -801,7 +801,7 @@ void setup() {
 
 <h3 id="toc_pkg">Sending Many Controls at Once</h3>
 
-<p><strong>New in 1.6.0.</strong> A <code>STATUS</code> reply with many controls is many messages, and over MQTT each one can be a publish of its own. <code>getPackageMessages()</code> packs them into a few <code>PKG</code> messages (at most 1400 characters each) that the <strong>Dash</strong> app unpacks:</p>
+<p><strong>New in 1.5.0.</strong> A <code>STATUS</code> reply with many controls is many messages, and over MQTT each one can be a publish of its own. <code>getPackageMessages()</code> packs them into a few <code>PKG</code> messages (at most 1400 characters each) that the <strong>Dash</strong> app unpacks:</p>
 
 <div><pre><code class="language-none">String message = dashDevice.getKnobMessage("K01", knobValue);
 message += dashDevice.getTextBoxMessage("T01", String(temperature));
@@ -813,7 +813,7 @@ mqtt_con.sendMessage(dashDevice.getPackageMessages(message));
 
 <h3 id="toc_debug_log">The Dash App's Debug Log</h3>
 
-<p><strong>New in 1.6.0.</strong> The <strong>Dash</strong> app has a log for each device, for its developer: in the app, open the device's menu (the button at the top right), then <strong>Developer</strong>, then <strong>View Log</strong>. <code>getDebugLogMessage()</code> makes a line for it, so you can see what a device is doing from your phone, without a serial cable:</p>
+<p><strong>New in 1.5.0.</strong> The <strong>Dash</strong> app has a log for each device, for its developer: in the app, open the device's menu (the button at the top right), then <strong>Developer</strong>, then <strong>View Log</strong>. <code>getDebugLogMessage()</code> makes a line for it, so you can see what a device is doing from your phone, without a serial cable:</p>
 
 <div><pre><code class="language-none">mqtt_con.sendMessage(dashDevice.getDebugLogMessage("Sensor read failed", "red"));
 ble_con.sendMessage(dashDevice.getDebugLogMessage("Knob turned to " + String(knobValue)));
@@ -841,9 +841,9 @@ ble_con.sendMessage(dashDevice.getDebugLogMessage("Knob turned to " + String(kno
 | Status | When |
 |---|---|
 | <code>wifiConnected</code> | WiFi has connected (has an IP address) |
-| <code>wifiDisconnected</code> | WiFi has dropped: once for each drop. Also, if WiFi never connected, just before the library restarts the device (<code>connectTimeoutS</code>). <strong>Changed in 1.6.0</strong>: before, only before the restart |
+| <code>wifiDisconnected</code> | WiFi has dropped: once for each drop. Also, if WiFi never connected, just before the library restarts the device (<code>connectTimeoutS</code>). <strong>Changed in 1.5.0</strong>: before, only before the restart |
 | <code>mqttConnected</code> | Logged in to the MQTT server |
-| <code>mqttDisconnected</code> | The connection to the MQTT server was lost, WiFi dropping included: once for each loss. Also after each 10 second retry while still not logged in. <strong>Changed in 1.6.0</strong>: before, only after the retries |
+| <code>mqttDisconnected</code> | The connection to the MQTT server was lost, WiFi dropping included: once for each loss. Also after each 10 second retry while still not logged in. <strong>Changed in 1.5.0</strong>: before, only after the retries |
 | <code>mqttLoginRefused</code> | The MQTT server refused the login: the username or password is wrong, or a device certificate was refused. Only new login details fix it |
 | <code>bleConnected</code>, <code>bleDisconnected</code> | A phone connected over BLE, or disconnected. One for each phone |
 | <code>tcpConnected</code>, <code>tcpDisconnected</code> | An app connected over TCP, or disconnected. One for each connection |
@@ -857,7 +857,7 @@ ble_con.sendMessage(dashDevice.getDebugLogMessage("Knob turned to " + String(kno
 
 <h3 id="toc_s2">Per-Device Keys (S2)</h3>
 
-<p><strong>New in 1.6.0.</strong> BLE and TCP session security (S1) use a key built into every <strong>Dash</strong> app, so any copy of the app can pass the key exchange. With S2, the IoT device makes a key of its own and gives it to the <strong>Dash</strong> server, which passes it only to apps signed in to the device's Dash account (or an account it's shared with). Only those apps can connect over BLE and TCP. Set BLE, TCP or both to <code>DASH_SEC_ENCRYPT_AND_KEY</code>, and connect MQTT to the <strong>Dash</strong> server:</p>
+<p><strong>New in 1.5.0.</strong> BLE and TCP session security (S1) use a key built into every <strong>Dash</strong> app, so any copy of the app can pass the key exchange. With S2, the IoT device makes a key of its own and gives it to the <strong>Dash</strong> server, which passes it only to apps signed in to the device's Dash account (or an account it's shared with). Only those apps can connect over BLE and TCP. Set BLE, TCP or both to <code>DASH_SEC_ENCRYPT_AND_KEY</code>, and connect MQTT to the <strong>Dash</strong> server:</p>
 
 <div><pre><code class="language-none">ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY);
 ...
@@ -884,7 +884,7 @@ tcp_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY);
 
 <h3 id="toc_sec_warnings">Security Warnings</h3>
 
-<p><strong>New in 1.6.0.</strong> On the ESP32, a sketch that leaves a security feature off is told so in the serial monitor, with the call that turns it on. Each warning is printed once after the IoT device starts (not again when the WiFi reconnects), whatever the Core Debug Level:</p>
+<p><strong>New in 1.5.0.</strong> On the ESP32, a sketch that leaves a security feature off is told so in the serial monitor, with the call that turns it on. Each warning is printed once after the IoT device starts (not again when the WiFi reconnects), whatever the Core Debug Level:</p>
 
 <div><pre><code class="language-none">DashIO: BLE security is off. Call ble_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)
 DashIO: TCP security is off. Call tcp_con.setSecurity(DASH_SEC_ENCRYPT_ONLY) before begin() to turn it on (see the guide)
@@ -933,7 +933,7 @@ void sendMessage(ConnectionType connectionType, const String& message) {
 
 <h3 id="toc_ota">Firmware Updates from the Dash App</h3>
 
-<p><strong>New in 1.6.0.</strong> The <strong>Dash</strong> app can update your device's firmware: it sends the new firmware (the sketch's <code>.bin</code> file) over BLE, TCP or MQTT, or tells the device to fetch a version you've uploaded to the <strong>Dash</strong> server. Two lines turn it on. First, at file scope (outside any function), describe the firmware:</p>
+<p><strong>New in 1.5.0.</strong> The <strong>Dash</strong> app can update your device's firmware: it sends the new firmware (the sketch's <code>.bin</code> file) over BLE, TCP or MQTT, or tells the device to fetch a version you've uploaded to the <strong>Dash</strong> server. Two lines turn it on. First, at file scope (outside any function), describe the firmware:</p>
 
 <div><pre><code class="language-none">DASH_FIRMWARE_DESC("MyCompany", "Thermostat1", "1.0.0", "Thermostat");
 </code></pre></div>
@@ -1192,11 +1192,11 @@ To provision your device, run the <strong>Dash</strong> app and tap the <img src
 <p>The name set from the <strong>Dash</strong> app is kept with the other provisioning data. Two things bring back the sketch's own name, the <code>deviceName</code> in the <code>DeviceData</code> passed to <code>dashProvision.load()</code>:</p>
 
 - The app sends <code>?</code> as the name.
-- Firmware with a different device type (the type given to <code>DashDevice</code>) starts on the device. A name chosen for the old product is forgotten, so the new firmware shows its own. The WiFi and Dash logins are kept. A device updated from a release before 1.6.0 has no type stored, so it keeps its name.
+- Firmware with a different device type (the type given to <code>DashDevice</code>) starts on the device. A name chosen for the old product is forgotten, so the new firmware shows its own. The WiFi and Dash logins are kept. A device updated from a release before 1.5.0 has no type stored, so it keeps its name.
 
 <h3 id="toc_prov_reset">Reset and Factory Reset</h3>
 
-<p>The <strong>Dash</strong> app's provisioning menu also has a "Reset Device" button, and a factory reset. <strong>New in 1.6.0:</strong> the provisioning library can handle both. Call <code>enableReset()</code> in <code>setup()</code>, and <code>dashProvision.processMessage()</code> handles them when your callback passes them on (as the <code>default:</code> above does):</p>
+<p>The <strong>Dash</strong> app's provisioning menu also has a "Reset Device" button, and a factory reset. <strong>New in 1.5.0:</strong> the provisioning library can handle both. Call <code>enableReset()</code> in <code>setup()</code>, and <code>dashProvision.processMessage()</code> handles them when your callback passes them on (as the <code>default:</code> above does):</p>
 
 <div><pre><code class="language-none">dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
 dashProvision.enableReset();
@@ -1209,7 +1209,7 @@ dashProvision.enableReset();
 
 <p>To factory reset from your own code, for example on a long press of a button, call <code>dashFactoryReset()</code>. It erases the same things and restarts straight away.</p>
 
-<p>It adds about 700 bytes of flash, and only to sketches that call <code>enableReset()</code>. Without it, <code>processMessage()</code> leaves the reset alone, as before 1.6.0, and the sketch can handle it itself. A <code>case resetDevice:</code> in its callback comes before the <code>default:</code>, so <code>dashProvision</code> never sees the message (even with <code>enableReset()</code>). A factory reset then arrives as <code>resetDevice</code> with <code>idStr</code> <code>"FRST"</code>:</p>
+<p>It adds about 700 bytes of flash, and only to sketches that call <code>enableReset()</code>. Without it, <code>processMessage()</code> leaves the reset alone, as before 1.5.0, and the sketch can handle it itself. A <code>case resetDevice:</code> in its callback comes before the <code>default:</code>, so <code>dashProvision</code> never sees the message (even with <code>enableReset()</code>). A factory reset then arrives as <code>resetDevice</code> with <code>idStr</code> <code>"FRST"</code>:</p>
 
 <div><pre><code class="language-none">case resetDevice:
     sendMessage(messageData-&gt;connectionType, dashDevice.getResetDeviceMessage());
@@ -1220,7 +1220,7 @@ dashProvision.enableReset();
 
 <h3 id="toc_prov_menu">The Provisioning Menu</h3>
 
-<p><strong>New in 1.6.0.</strong> Beyond the name, logins and reset, the <strong>Dash</strong> app's provisioning menu can hold settings of your own: Menus whose parent is <code>PROV</code> in the layout, with your settings controls inside them (in the <strong>Dash</strong> app's layout editor or python-dashio, a Menu with parent ID <code>PROV</code>). It can also hold the library's own setting, BLE Button Enable (see <a href="#toc_ble_button">BLE Button Enable</a>).</p>
+<p><strong>New in 1.5.0.</strong> Beyond the name, logins and reset, the <strong>Dash</strong> app's provisioning menu can hold settings of your own: Menus whose parent is <code>PROV</code> in the layout, with your settings controls inside them (in the <strong>Dash</strong> app's layout editor or python-dashio, a Menu with parent ID <code>PROV</code>). It can also hold the library's own setting, BLE Button Enable (see <a href="#toc_ble_button">BLE Button Enable</a>).</p>
 
 <p>When the app opens the provisioning menu it sends <code>PROV</code>, which reaches your incoming message callback as <code>provisionDevice</code>. Reply with your settings controls' values, then pass the message to <code>dashProvision</code> for the library's setting. A change to one of your settings arrives as for any control:</p>
 
@@ -1240,13 +1240,13 @@ case slider:
 
 <p>Things to know:</p>
 
-- Call <code>dashProvision.enableProvisioningMenu()</code> in <code>setup()</code>: without it, <code>PROV</code> is ignored, as before 1.6.0. <code>ble_con.enableButton()</code> turns it on for you, and so do the library's other features that read messages of their own (session security, firmware updates, the layout upload).
+- Call <code>dashProvision.enableProvisioningMenu()</code> in <code>setup()</code>: without it, <code>PROV</code> is ignored, as before 1.5.0. <code>ble_con.enableButton()</code> turns it on for you, and so do the library's other features that read messages of their own (session security, firmware updates, the layout upload).
 - The app shows the provisioning menu only when the layout's provisioning setup offers one of the device's own settings, such as the name.
 - Keep your settings in your own <code>Preferences</code> namespace, so they survive a restart. A factory reset erases them too.
 
 <h3 id="toc_prov_encrypt">Keeping the Passwords Encrypted</h3>
 
-<p><strong>New in 1.6.0.</strong> The provisioning library keeps the WiFi and Dash passwords in the ESP32's flash. Unless you ask, they're kept as plain text, so anyone who can read the flash (for example with <code>esptool</code> over USB) can read them. Call <code>enableEncryption()</code> in <code>setup()</code>, before <code>load()</code>, and they're kept encrypted:</p>
+<p><strong>New in 1.5.0.</strong> The provisioning library keeps the WiFi and Dash passwords in the ESP32's flash. Unless you ask, they're kept as plain text, so anyone who can read the flash (for example with <code>esptool</code> over USB) can read them. Call <code>enableEncryption()</code> in <code>setup()</code>, before <code>load()</code>, and they're kept encrypted:</p>
 
 <div><pre><code class="language-none">DeviceData defaultDeviceData = {DEVICE_NAME, WIFI_SSID, WIFI_PASSWORD, MQTT_USER, MQTT_PASSWORD};
 dashProvision.enableEncryption();

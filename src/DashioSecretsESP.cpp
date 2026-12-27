@@ -1,6 +1,6 @@
 /*
  DashioSecretsESP.cpp - the WiFi and Dash passwords kept encrypted (S4), for DashioProvision on the ESP32.
- New in 1.6.0. Only linked into a sketch that calls DashioProvision::enableEncryption().
+ New in 1.5.0. Only linked into a sketch that calls DashioProvision::enableEncryption().
 
  Each password is an NVS blob in the "dashio" namespace ("wifiPassEnc", "dashPassEnc"), encrypted under the device's
  key (DashioDeviceKeyESP.cpp). That stops casual reads and a copied "dashio" namespace, not a full flash dump: only
@@ -56,7 +56,7 @@ bool loadSecret(Preferences &prefs, const char *name, char *value, size_t size) 
     return ok;
 }
 
-// The plain keys keep their pre-1.6.0 names. NVS keys are 15 characters at most
+// The plain keys keep their pre-1.5.0 names. NVS keys are 15 characters at most
 constexpr char WIFI_PLAIN_KEY[] = "wifiPassword";
 constexpr char DASH_PLAIN_KEY[] = "dashPassword";
 constexpr char WIFI_ENC_KEY[] = "wifiPassEnc";
