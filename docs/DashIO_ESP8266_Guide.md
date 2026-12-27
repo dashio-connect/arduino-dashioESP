@@ -449,6 +449,19 @@ void onStatusCallback(StatusCode statusCode) {
 
 <p>Register the status callback in <code>setup()</code> with <code>dashDevice.setStatusCallback(&amp;onStatusCallback);</code>. The ESP8266 forgets the time when it resets, so the clock is requested each time the MQTT connection is made.</p>
 
+<h3 id="toc_status">Status Events</h3>
+
+<p>The status callback above tells your sketch when the connections come up or go down. On the ESP8266 it gets four codes:</p>
+
+| Status | When |
+|---|---|
+| <code>wifiConnected</code> | WiFi has connected (has an IP address) |
+| <code>wifiDisconnected</code> | WiFi has dropped: once for each drop. Also, if WiFi never connected, just before the library restarts the device (<code>connectTimeoutS</code>). <strong>Changed in 1.5.0</strong>: before, only before the restart |
+| <code>mqttConnected</code> | Logged in to the MQTT server |
+| <code>mqttDisconnected</code> | The connection to the MQTT server was lost, WiFi dropping included: once for each loss. Also after each 10 second retry while still not logged in. <strong>Changed in 1.5.0</strong>: before, only after the retries |
+
+<p>A sketch that acted on <code>wifiDisconnected</code> or <code>mqttDisconnected</code> now hears of every drop. The other codes in <code>StatusCode</code> are for the ESP32 and other boards: give your <code>switch</code> a <code>default:</code>. The Dash Arduino C++ Library guide lists them all, with the boards that report each one: <a href="https://dashio.io/arduino-library/">dashio.io/arduino-library</a>.</p>
+
 <h3 id="toc_mqtt_tls_buffers">Saving RAM with Smaller TLS Buffers</h3>
 
 <p>The MQTT connection to the <strong>dash</strong> server uses TLS, and by default its buffers take about 17 KB of the ESP8266's RAM: 16 KB to receive and 512 bytes to send. That leaves little room for anything else. A device that also has TCP connections, or sends large layouts or tables, can run out of memory and restart. The serial output then shows <code>Unhandled C++ exception: OOM</code>.</p>

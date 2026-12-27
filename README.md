@@ -23,7 +23,7 @@ For all documentation and software guides: <a href="https://dashio.io/documents"
 
 ## Dash IoT Application
 
-The **Dash** app is free and available for both Apple and Android devices. Use it to create beautiful and powerful user interfaces to you IoT devices.
+The **Dash** app is free and available for both Apple and Android devices. Use it to create beautiful and powerful user interfaces to your IoT devices.
 
 
 <img src="https://dashio.io/wp-content/uploads/2020/11/IMG_4154.jpeg" width="200" />
