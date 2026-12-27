@@ -108,7 +108,7 @@ In the <code>setup()</code> function we call the device setup with <code>dashDev
 
 <p>This device is discoverable by the <strong>Dash</strong> app. You can also discover your IoT device using a third party Bonjour/Zeroconf discovery tool. The mDNS service will be "_DashIO._tcp." and individual IoT devices on this service are identified by their mac address (<em>device_ID</em>).</p>
 
-<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID and <strong>yourWiFiPassword</strong> with your WiFI password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and start the mDNS service. Then run the <strong>Dash</strong> app on your mobile device and you will see connection "WHO" messages on the Arduino serial monitor.</p>
+<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID and <strong>yourWiFiPassword</strong> with your WiFi password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and start the mDNS service. Then run the <strong>Dash</strong> app on your mobile device and you will see connection "WHO" messages on the Arduino serial monitor.</p>
 
 <p>Lets add Dial control messages that are sent to the <strong>Dash</strong> app every second. We use a timer and send a Dial value message from the loop every second.</p>
 
@@ -326,7 +326,7 @@ void loop() {
 
 <p>This device is discoverable by the <strong>Dash</strong> app.</p>
 
-<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID, <strong>yourWiFiPassword</strong> with your WiFI password, <strong>yourMQTTuserName</strong> with you <strong>dash</strong> account username and <strong>yourMQTTpassword</strong> with your <strong>dash</strong> account password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and then connect to the <strong>dash</strong> MQTT server.</p>
+<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID, <strong>yourWiFiPassword</strong> with your WiFi password, <strong>yourMQTTuserName</strong> with your <strong>dash</strong> account username and <strong>yourMQTTpassword</strong> with your <strong>dash</strong> account password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and then connect to the <strong>dash</strong> MQTT server.</p>
 
 <p>Message processing for a MQTT connection is done exactly the same way as for the TCP connection, by adding the <code>processIncomingMessage</code> callback into the MQTT connection during <code>setup()</code> function. Our finished code, with Dial and Knob added is:</p>
 
@@ -655,11 +655,11 @@ Provisioning is the method by which the **Dash** app can send user credentials a
 
 Details of the provisioning functionality available in an IoT device are contained in the Layout Configuration and must be setup when exporting the Layout Configuration from the <strong>Dash</strong> app.
 
-A provisioning library is available within the Dash library for the ESP32 (DashioProvisionESP.h and DashioProvisionESP.cpp) which stores the following provisioning data to non-volatile memory:
+A provisioning library is available within the Dash library for the ESP8266 and ESP32 (DashioProvisionESP.h and DashioProvisionESP.cpp) which stores the following provisioning data to non-volatile memory:
 
 - Device Name
 - WiFi SSID
-- WiFI Password
+- WiFi Password
 - Dash MQTT broker User Name
 - Dash MQTT broker Password
 
@@ -690,7 +690,7 @@ Use the provisioning library as follows:
 DashProvision dashProvision(&dashDevice);
 ```
 
-**Setup provisioning** in the ```setup()``` function. For the TCP connection, we assign the provisioning information to the WiFi object  or, for an MQTT connection, we assign the provisioning information to the WiFI object and MQTT connection object:
+**Setup provisioning** in the ```setup()``` function. For the TCP connection, we assign the provisioning information to the WiFi object  or, for an MQTT connection, we assign the provisioning information to the WiFi object and MQTT connection object:
 
 ```
 // setup
@@ -706,7 +706,7 @@ wifi.attachConnection(&mqtt_con);
 wifi.begin(dashProvision.wifiSSID, dashProvision.wifiPassword);
 ```
 
-Here we update the provisioning object with the default provisioning data (using the <code>DeviceData</code> structure), then load the provisioning data. If the provisioning data has never been saved, then the the default provisionig data will be used. We also include a provision callback (discussed later).
+Here we update the provisioning object with the default provisioning data (using the <code>DeviceData</code> structure), then load the provisioning data. If the provisioning data has never been saved, then the default provisioning data will be used. We also include a provision callback (discussed later).
 
 **Add provisioning process message** in the ```processIncomingMessage``` callback from the example above becomes:
 
@@ -730,7 +730,7 @@ void processIncomingMessage(MessageData * messageData) {
 }
 ```
 
-Your IoT device will let the <strong>Dash</strong> app know what provisioning services are available when it down loads the <strong>layout configuration</strong>.
+Your IoT device will let the <strong>Dash</strong> app know what provisioning services are available when it downloads the <strong>layout configuration</strong>.
 
 And finally, here is the <code>onProvisionCallback</code>:
 
@@ -747,11 +747,33 @@ void onProvisionCallback(ConnectionType connectionType, const String& message, b
 }
 ```
 
-<The callback has two purposes. Firstly, we send a message back to the <strong>Dash</strong> app to let it know that provisioning is complete. And secondly, if the WiFi or MQTT connection credentials have changed, we need to restart the WiFi or MQTT connection. In the above example we call <code>mqtt_con.setup</code> to update the MQTT connection with the new username and password and <code>wifi.begin</code> to update wifi with the new SSID and password. Alternatively, you could reboot the processor for a fresh start which would also update the MQTT connection and WiFi credentials.
+<p>The callback has two purposes. Firstly, we send a message back to the <strong>Dash</strong> app to let it know that provisioning is complete. And secondly, if the WiFi or MQTT connection credentials have changed, we need to restart the WiFi or MQTT connection. In the above example we call <code>mqtt_con.setup</code> to update the MQTT connection with the new username and password and <code>wifi.begin</code> to update wifi with the new SSID and password. Alternatively, you could reboot the processor for a fresh start which would also update the MQTT connection and WiFi credentials.</p>
 
 To provision your device, run the <strong>Dash</strong> app and tap the <img src="https://dashio.io/wp-content/uploads/2026/07/iot_many_blue_44.png" width="20"> <strong>All Devices</strong> button and select your device. Tap the <img src="https://dashio.io/wp-content/uploads/2022/09/key_44_blue.png" width="20"> <strong>Provisioning</strong> button and follow the instructions.
 
-The final provisioning feature is the ability to "Reset" your IoT device. The **Dash** app provisioning menu also includes a "Reset Device" button. In your IoT device, you will receive an incoming message of ControlType = ***resetDevice*** which you can manage in your ```processIncomingMessage``` callback as shown in the following example:
+<h3 id="toc_prov_name">The Device Name</h3>
+
+<p>The name set from the <strong>Dash</strong> app is kept with the other provisioning data. Two things bring back the sketch's own name, the <code>deviceName</code> in the <code>DeviceData</code> passed to <code>dashProvision.load()</code>:</p>
+
+- The app sends <code>?</code> as the name.
+- Firmware with a different device type (the type given to <code>DashDevice</code>) starts on the device. A name chosen for the old product is forgotten, so the new firmware shows its own. The WiFi and Dash logins are kept. A device updated from a release before 1.6.0 has no type stored, so it keeps its name.
+
+<h3 id="toc_prov_reset">Reset and Factory Reset</h3>
+
+<p>The <strong>Dash</strong> app's provisioning menu also has a "Reset Device" button, and a factory reset. <strong>New in 1.6.0:</strong> the provisioning library can handle both. Call <code>enableReset()</code> in <code>setup()</code>, and <code>dashProvision.processMessage()</code> handles them when your callback passes them on (as the <code>default:</code> above does):</p>
+
+<div><pre><code class="language-none">dashProvision.load(&amp;defaultDeviceData, &amp;onProvisionCallback);
+dashProvision.enableReset();
+</code></pre></div>
+
+- <strong>Reset</strong> (<code>RST</code>): the device replies through your <code>onProvisionCallback</code>, then restarts 2 seconds later.
+- <strong>Factory reset</strong> (<code>RST FRST</code>): the device replies and erases the provisioning data (the device name, and the WiFi and Dash logins: it starts again with the <code>DeviceData</code> defaults) and the WiFi settings the ESP8266 keeps itself, then restarts 2 seconds later. The firmware stays.
+
+<p>The restart waits on a timer, not a <code>delay()</code>, so the reply goes out first. The serial monitor shows <code>Restarting in 2 s</code> or <code>Factory reset in 2 s</code>. Your <code>onProvisionCallback</code> gets the reply with <code>commsChanged</code> false, as for a name change.</p>
+
+<p>To factory reset from your own code, for example on a long press of a button, call <code>dashFactoryReset()</code>. It erases the same things and restarts straight away.</p>
+
+<p>Without <code>enableReset()</code>, <code>processMessage()</code> leaves the reset alone, as before 1.6.0, and the sketch can handle it itself. A <code>case resetDevice:</code> in its callback comes before the <code>default:</code>, so <code>dashProvision</code> never sees the message (even with <code>enableReset()</code>). A factory reset then arrives as <code>resetDevice</code> with <code>idStr</code> <code>"FRST"</code>:</p>
 
 ```
 void processIncomingMessage(MessageData * messageData) {

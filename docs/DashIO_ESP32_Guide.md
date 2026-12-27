@@ -2,7 +2,7 @@
 
 **31 October 2026**
 
-This guide demonstrates how to make BLE, TCP and MQTT connections to an ESP32 IoT device using the Arduino or PlatformIO IDE and the **DashIO** Adruino library. It also shows how to load user controls (widgets) into your mobile device to monitor and control an IoT device.
+This guide demonstrates how to make BLE, TCP and MQTT connections to an ESP32 IoT device using the Arduino or PlatformIO IDE and the **DashIO** Arduino library. It also shows how to load user controls (widgets) into your mobile device to monitor and control an IoT device.
 
 <p>The MQTT connection discussed in this guide is SSL/TLS enabled and we highly recommend that you only use SSL/TLS connections. The <strong>Dash</strong> MQTT server only accepts SSL connections.</p>
 
@@ -28,20 +28,20 @@ If you haven't yet installed the ESP32 Arduino IDE support from espressif, pleas
 
 You will need to add the **DashioESP** library into your project.  It is included in the Arduino IDE Library manager. Search the library manager for the library titled "DashioESP" and install. The Arduino IDE may also ask you to install the following libraries (dependencies). Please make sure they are all installed from the Arduino IDE Library Manager.
 
-- **Dashio** is the core messageing library used to manage messages.
+- **Dashio** is the core messaging library used to manage messages.
 - **MQTT** by Joël Gähwiler is required for MQTT messaging.
 - **Preferences** by Volodymyr Shymanskyy, which the library lists for the ESP8266. On the ESP32 the core's own Preferences, used for storing the WiFi and Dash logins, is used instead.
 - **NimBLE-Arduino** by h2zero is required for BLE messaging only for the original ESP32. It is not required for all newer ESP32 variants (e.g. ESP32-S3).
 
 <h3 id="toc_partition">Partition Scheme</h3>
 
-<p>A sketch with BLE, WiFi and MQTT is large: more than the 1.25 MB that the default partition scheme leaves for the sketch on an original ESP32, ESP32-C3 or ESP32-C6. The Arduino IDE then stops with <strong>Sketch too big</strong>. The <strong>DashIO_ESP32</strong>, <strong>DashIO_ESP32_Toggle_LED</strong>, <strong>DashIO_ESP32_Secure</strong> and <strong>DashIO_ESP32_temperature</strong> examples, and <strong>DashioCommsKnobDial</strong> in the <strong>DashioCommsESP</strong> library, all need more.</p>
+<p>A sketch with BLE, WiFi and MQTT is large: more than the 1.25 MB that the default partition scheme leaves for the sketch on an original ESP32, ESP32-C3 or ESP32-C6. The Arduino IDE then stops with <strong>Sketch too big</strong>. The <strong>DashIO_ESP32</strong>, <strong>DashIO_ESP32_Toggle_LED</strong>, <strong>DashIO_ESP32_Secure</strong>, <strong>DashIO_ESP32_Certificates</strong> and <strong>DashIO_ESP32_temperature</strong> examples, and <strong>DashioCommsKnobDial</strong> in the <strong>DashioCommsESP</strong> library, all need more.</p>
 
 <p>Choose a partition scheme with more room for the app in <strong>Tools &gt; Partition Scheme</strong>. For example, <strong>Minimal SPIFFS</strong> gives the sketch about 1.9 MB and keeps over-the-air (OTA) firmware updates, while <strong>Huge APP</strong> gives 3 MB but no OTA updates.</p>
 
 <p>Your WiFi and Dash settings are kept when you change to either of these: they are stored in the same place in flash (NVS). Check how much room a scheme leaves for files if your sketch stores any (Minimal SPIFFS leaves 128 KB).</p>
 
-<p>The ESP32-S3 builds the examples with the default scheme, though close to its limit: <strong>DashIO_ESP32</strong> uses about 97% of it, and <strong>DashIO_ESP32_Secure</strong> about 99%. Adding much to a sketch on the S3 needs a bigger app partition too, for example Minimal SPIFFS.</p>
+<p>The ESP32-S3 builds the examples with the default scheme, though close to its limit: <strong>DashIO_ESP32</strong> uses about 97% of it, and <strong>DashIO_ESP32_Secure</strong> about 99%. The one exception is <strong>DashIO_ESP32_Certificates</strong>, just over the limit (about 3 KB too big), so on the S3 it needs Minimal SPIFFS too. Adding much to a sketch on the S3, device certificates included, needs a bigger app partition, for example Minimal SPIFFS.</p>
 
 
 <h3 id="toc_boards">Boards</h3>
@@ -50,10 +50,10 @@ You will need to add the **DashioESP** library into your project.  It is include
 
 | Board | Connections | BLE | Partition scheme for the larger examples | DashIO_ESP32 flash / RAM | DashIO_ESP32_Secure flash / RAM |
 |---|---|---|---|---|---|
-| Original ESP32 | BLE, TCP, MQTT | NimBLE-Arduino library | Minimal SPIFFS (or Huge APP) | 1325 KB / 60 KB | 1324 KB / 61 KB |
-| ESP32-S3 | BLE, TCP, MQTT | the core's own NimBLE | Default (97% and 99% full) | 1243 KB / 51 KB | 1263 KB / 52 KB |
-| ESP32-C3 | BLE, TCP, MQTT | the core's own NimBLE | Minimal SPIFFS | 1388 KB / 42 KB | 1406 KB / 43 KB |
-| ESP32-C6 | BLE, TCP, MQTT | the core's own NimBLE | Minimal SPIFFS | 1533 KB / 47 KB | 1558 KB / 49 KB |
+| Original ESP32 | BLE, TCP, MQTT | NimBLE-Arduino library | Minimal SPIFFS (or Huge APP) | 1328 KB / 60 KB | 1327 KB / 61 KB |
+| ESP32-S3 | BLE, TCP, MQTT | the core's own NimBLE | Default (97% and 99% full); Minimal SPIFFS for DashIO_ESP32_Certificates | 1246 KB / 51 KB | 1265 KB / 52 KB |
+| ESP32-C3 | BLE, TCP, MQTT | the core's own NimBLE | Minimal SPIFFS | 1391 KB / 42 KB | 1409 KB / 43 KB |
+| ESP32-C6 | BLE, TCP, MQTT | the core's own NimBLE | Minimal SPIFFS | 1536 KB / 47 KB | 1561 KB / 49 KB |
 | ESP32-S2 | TCP, MQTT (no BLE) | none | Default | (uses BLE) | (uses BLE) |
 
 Things to know:
@@ -73,7 +73,7 @@ Using **Dash** with the **PlatformIO** IDE is easy.
 
 1. Install the **Dash** libraries into your project. The easiest way to do this is to download the <a href="https://github.com/dashio-connect/arduino-dashio">**arduino-dashio**</a> and <a href="https://github.com/dashio-connect/arduino-dashioESP">**arduino-dashioESP**</a> libraries into the ***lib*** directory of your project.
 2. Install the libraries listed above using the PlatformIO **Libraries** manager.
-3. Edit the ***platformio.ini*** file for you project by adding ```lib_ldf_mode = deep``` to enable all the required files to be found and also add ```monitor_speed = 115200``` to set the required serial monitor speed.
+3. Edit the ***platformio.ini*** file for your project by adding ```lib_ldf_mode = deep``` to enable all the required files to be found and also add ```monitor_speed = 115200``` to set the required serial monitor speed.
 
 Your finished ***platformio.ini*** file should look something like this (version numbers and *board* will differ):
 
@@ -89,7 +89,7 @@ lib_ldf_mode = deep
 monitor_speed = 115200
 ```
 
-For an original ESP32, C3 or C6, also choose a partition scheme with more room for the app, for example ```board_build.partitions = min_spiffs.csv``` (see Partition Scheme above).
+For an original ESP32, C3 or C6 (or an S3 with device certificates), also choose a partition scheme with more room for the app, for example ```board_build.partitions = min_spiffs.csv``` (see Partition Scheme above).
 
 
 <h2 id="toc_6">Guide</h2>
@@ -307,7 +307,7 @@ If you would like to use a secure (encrypted and bonded) BLE connection, simply 
 ble_con.begin(654321);
 ```
 
-The mobile device will then require you to enter the passkey when it first connects with BLE to the IoT device. Secure BLE connections on the ESP32 require significant resources and may not run simultaniously with other connections. For combining connections (e.g. BLE and MQTT), you should ideally include a push button on your IoT device to enable the user to switch to the BLE connection and the passkey should then be displayed on the IoT device for the user to enter on their mobile device.
+The mobile device will then require you to enter the passkey when it first connects with BLE to the IoT device. Secure BLE connections on the ESP32 require significant resources and may not run simultaneously with other connections. For combining connections (e.g. BLE and MQTT), you should ideally include a push button on your IoT device to enable the user to switch to the BLE connection and the passkey should then be displayed on the IoT device for the user to enter on their mobile device.
 
 <h3 id="toc_ble_sec">BLE Session Security</h3>
 
@@ -412,7 +412,7 @@ Each Dash app that connects over TCP takes one client, including one on another 
 
 <p>This device is discoverable by the <strong>Dash</strong> app. You can also discover your IoT device using a third party Bonjour/Zeroconf discovery tool. The mDNS service will be "_DashIO._tcp." and individual IoT devices on this service are identified by their mac address (<em>device_ID</em>).</p>
 
-<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID and <strong>yourWiFiPassword</strong> with your WiFI password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and start the mDNS service. Then run the <strong>Dash</strong> app on your mobile device and you will see connection "WHO" messages on the Arduino serial monitor.</p>
+<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID and <strong>yourWiFiPassword</strong> with your WiFi password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and start the mDNS service. Then run the <strong>Dash</strong> app on your mobile device and you will see connection "WHO" messages on the Arduino serial monitor.</p>
 
 <p>Message processing for a TCP connection is done exactly the same way as for the BLE connection, by adding the <code>processIncomingMessage</code> callback into the TCP connection during <code>setup</code> function. Our finished code, with Dial and Knob added is:</p>
 
@@ -547,7 +547,7 @@ void loop() {
 
 <p>This device is discoverable by the <strong>Dash</strong> app.</p>
 
-<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID, <strong>yourWiFiPassword</strong> with your WiFI password, <strong>yourMQTTuserName</strong> with you <strong>dash</strong> account username and <strong>yourMQTTpassword</strong> with your <strong>dash</strong> account password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and then connect to the <strong>dash</strong> MQTT server.</p>
+<p>In the code above, make sure you replace <strong>yourWiFiSSID</strong> with your WiFi SSID, <strong>yourWiFiPassword</strong> with your WiFi password, <strong>yourMQTTuserName</strong> with your <strong>dash</strong> account username and <strong>yourMQTTpassword</strong> with your <strong>dash</strong> account password. Setup the Arduino IDE serial monitor with 115200 baud and run the code. You will see messages on the Arduino serial monitor, and after a few attempts, your IoT device should connect to your WiFi and then connect to the <strong>dash</strong> MQTT server.</p>
 
 <p>Message processing for a MQTT connection is done exactly the same way as for the BLE connection, by adding the <code>processIncomingMessage</code> callback into the MQTT connection during the <code>setup()</code> function. Our finished code, with Dial and Knob added is:</p>
 
@@ -669,7 +669,7 @@ mqtt_con.enableCertificates(dashProvision);
 - If your sketch has the Dash password written into it (<code>mqtt_con.setup(MQTT_USER, MQTT_PASSWORD)</code>), call <code>enableCertificates()</code> without <code>dashProvision</code>. The certificate works the same, and the password is never used once it has, but it can't be erased from the firmware, and a warning says so. Use provisioning for the Dash login to have it erased.
 - Only for the <strong>Dash</strong> server: with <code>mqttHost</code> set to another broker, the device logs in with the password, and the serial monitor says so. One <code>DashMQTT</code> in a sketch can use certificates.
 - The <strong>Dash</strong> app can read the device's certificate state over any connection (BLE, TCP or MQTT). Setting up a certificate from the app isn't supported yet: the device asks the server itself.
-- It adds about 36 KB of flash (the key and certificate code), and only to sketches that call <code>enableCertificates()</code>. The incoming message buffer is raised to 1536 bytes (see <a href="#toc_mqtt_buffer">MQTT Incoming Message Buffer</a>) to take the server's certificate, so the free heap with MQTT connected is about 1 KB lower; the login on 8885 needs no more heap than the password login (tested on an original ESP32).
+- It adds about 36 KB of flash (the key and certificate code), and only to sketches that call <code>enableCertificates()</code>. That takes a sketch with BLE and MQTT past the default partition scheme on an ESP32-S3 as well: choose Minimal SPIFFS (see <a href="#toc_partition">Partition Scheme</a>). The incoming message buffer is raised to 1536 bytes (see <a href="#toc_mqtt_buffer">MQTT Incoming Message Buffer</a>) to take the server's certificate, so the free heap with MQTT connected is about 1 KB lower; the login on 8885 needs no more heap than the password login (tested on an original ESP32).
 - ESP32 only. The ESP8266 logs in with the password, as before.
 
 <p>Without <code>enableCertificates()</code>, the IoT device logs in with your password as in earlier versions, and prints this warning in the serial monitor once after it starts:</p>
@@ -781,7 +781,7 @@ void onStatusCallback(StatusCode statusCode) {
 
 void setup() {
     ...
-    dashDevice.setStatusCallback(&onStatus);
+    dashDevice.setStatusCallback(&amp;onStatus);
     mqtt_con.enableStoreAndForward();
     ...
 }
@@ -909,11 +909,11 @@ DashIO: the Dash server login uses your password. Call mqtt_con.enableCertificat
 
 <h3 id="toc_11">Combining BLE, TCP and MQTT</h3>
 
-It's relativelty easy to combine the code for two or three connections in one ESP32 IoT device where each connection calls a common processIncomingMessage callback. The latest Espressif Arduino core libraries have significant performance improvements that now allow BLE and WiFi with TCP and MQTT connections to run simultaneously.
+It's relatively easy to combine the code for two or three connections in one ESP32 IoT device where each connection calls a common processIncomingMessage callback. The latest Espressif Arduino core libraries have significant performance improvements that now allow BLE and WiFi with TCP and MQTT connections to run simultaneously.
 
 BLE and WiFi share one radio. With the ESP32's normal WiFi power save, the router holds messages back while the radio is asleep or busy with BLE, which can delay incoming MQTT and TCP messages by several seconds. For this reason the **DashioESP** library turns WiFi power save off by default. If your IoT device is battery powered and you would rather save power, set <code>wifi.powerSave = true;</code> before <code>wifi.begin()</code>. The setting is applied each time the WiFi connects.
 
-Note that the wifi mac address is not identical to the BLE mac addresss. Therefore, if you are combining connections, it is best to stick with the wifi mac address for your device_ID.
+Note that the WiFi MAC address is not identical to the BLE MAC address. Therefore, if you are combining connections, it is best to stick with the WiFi MAC address for your device_ID.
 
 When combining connections, it is useful to create a generic ```sendMessage``` function to reply to an incoming message for a specific connection type. This prevents sending unnecessary reply messages to all connections:
 
@@ -929,7 +929,7 @@ void sendMessage(ConnectionType connectionType, const String& message) {
 }
 ```
 
-<img src="https://dashio.io/wp-content/uploads/2022/09/attention_44_yellow.png" width="20"> <strong>Troubleshooting:</strong> When you have debugged your code, make sure to set your debug level back to **None** to minimise any effects of the debug mechanism on you code performance.
+<img src="https://dashio.io/wp-content/uploads/2022/09/attention_44_yellow.png" width="20"> <strong>Troubleshooting:</strong> When you have debugged your code, make sure to set your debug level back to **None** to minimise any effects of the debug mechanism on your code performance.
 
 <h3 id="toc_ota">Firmware Updates from the Dash App</h3>
 
@@ -1093,7 +1093,7 @@ A provisioning library is available within the Dash library for the ESP32 (Dashi
 
 - Device Name
 - WiFi SSID
-- WiFI Password
+- WiFi Password
 - Dash MQTT broker User Name
 - Dash MQTT broker Password
 - TCP port
@@ -1126,7 +1126,7 @@ Use the provisioning library as follows:
 DashProvision dashProvision(&dashDevice);
 ```
 
-**Setup provisioning** in the ```setup()``` function. For the TCP connection, we assign the provisioning information to the WiFi object  or, for an MQTT connection, we assign the provisioning information to the WiFI object and MQTT connection object:
+**Setup provisioning** in the ```setup()``` function. For the TCP connection, we assign the provisioning information to the WiFi object  or, for an MQTT connection, we assign the provisioning information to the WiFi object and MQTT connection object:
 
 ```
 // setup
