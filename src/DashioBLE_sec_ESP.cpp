@@ -50,7 +50,7 @@ void secStarted() {
 #ifndef CONFIG_IDF_TARGET_ESP32H2
     if (securityLevel == DASH_SEC_ENCRYPT_ONLY) {
         static bool warned = false;
-        dashSecurityWarning(warned, "DashIO: BLE uses the built-in key (S1). Call ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY) for a key of its own from the Dash server (S2, see the guide)");
+        dashS2Warning(warned, "BLE", "ble_con.setSecurity(DASH_SEC_ENCRYPT_AND_KEY)");
     }
 #endif
 }

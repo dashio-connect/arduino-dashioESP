@@ -169,6 +169,16 @@ void DashioWiFi::run() {
                 mqttConnection->connectionLost(notReady);
             }
 
+#ifdef ESP32
+            // The core retries an AUTH_FAIL only once, then reports WL_CONNECT_FAILED and stops; routers give the
+            // odd AUTH_FAIL to the right password, so try again every WIFI_RETRY_S instead of waiting for the restart
+            // (F36). reconnect() uses the driver's settings in RAM: the stored copy may be erased (F24)
+            if ((WiFi.status() == WL_CONNECT_FAILED) && (wifiConnectCount % WIFI_RETRY_S == 0)) {
+                Serial.println(F("Wi-Fi connect failed, trying again"));
+                WiFi.reconnect();
+            }
+#endif
+
             if ((connectTimeoutS > 0) && (wifiConnectCount > connectTimeoutS)) { // If too many fails, restart the ESP32. Sometimes ESP32's WiFi gets tied up in a knot.
                 if (reported != Reported::disconnected) { // Never connected: the restart is the first the sketch hears
                     reportStatus(wifiDisconnected);
@@ -1450,6 +1460,20 @@ void dashSecurityWarning(bool &warned, const char *text) {
     if (!warned && DashioDevice::securityWarnings) {
         warned = true;
         Serial.println(text);
+    }
+}
+
+static const char *s2HintCall = nullptr; // dashSetS2Hint()
+
+void dashSetS2Hint(const char *call) {
+    s2HintCall = call;
+}
+
+void dashS2Warning(bool &warned, const char *connection, const char *call) {
+    if (!warned && DashioDevice::securityWarnings) {
+        warned = true;
+        Serial.printf("DashIO: %s uses the built-in key (S1). Call %s for a key of its own from the Dash server (S2, see the guide)\n",
+                      connection, (s2HintCall != nullptr) ? s2HintCall : call);
     }
 }
 #endif

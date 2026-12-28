@@ -72,6 +72,9 @@ Requires **Dashio** 1.3.0 or later.
 - Provisioning: the app's *NAME ?* brings back the sketch's own name (the *deviceName* in the *DeviceData* given to *load()*), and the device type is stored, so a name set from the app is forgotten when firmware with another device type starts (the logins are kept; a device from an earlier release keeps its name). See *The Device Name* in the ESP32 and ESP8266 guides.
 - ESP32 guide, *Boards*: on an ESP32-S3, C3 or C6 using its own USB port for *Serial*, *Serial.setTxTimeoutMs(0)* stops a sketch that prints a lot from slowing down while no serial monitor is open.
 
+- ESP32: WiFi now tries again every 10 s after a failed connect (for example a router turning down the right password once or twice, *AUTH_FAIL*), where the ESP32 core gives up. Before, the ESP32 stayed off WiFi until the 5 minute restart.
+- New, ESP32: *dashSetS2Hint(call)*, for a library built on DashioESP: the S2 warning then names that library's own call instead of *ble_con.setSecurity()* or *tcp_con.setSecurity()*.
+
 ### 1.4.1 (11 December 2026)
 
 - Store and Forward devices send their layout to the **dash** server when it asks for it. Layouts must fit in one MQTT message (about 1890 characters). Requires **Dashio** 1.2.6 or later.

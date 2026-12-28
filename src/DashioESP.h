@@ -77,6 +77,7 @@
 #define CONTROL_QOS 2
 #define MQTT_KEEP_ALIVE_S 60   // Broker drops the connection after 1.5 x this with no packets, so it must outlast the longest blocking publish (up to MQTT_TIMEOUT_MS)
 #define MQTT_TIMEOUT_MS 25000  // Max wait for PUBACK/CONNACK. A timeout closes the connection, so don't set this below typical broker ack latency
+#define WIFI_RETRY_S 10        // ESP32: a failed WiFi connect (e.g. a stray AUTH_FAIL) is tried again this often (F36)
 
 #ifdef ESP32
 // S2, per-device keys through the Dash server (dashio_s2_esp.h, DashioS2ESP.cpp): set by dashEnableS2() when BLE or TCP
@@ -88,6 +89,12 @@ void dashEnableS2();
 // Security warnings (decision 16): text printed straight to Serial (F8), once (warned), unless
 // dashDevice.setSecurityWarnings(false). Text only: a warning references no feature code
 void dashSecurityWarning(bool &warned, const char *text);
+// S2 recommended when BLE or TCP has S1 only (decision 16): "<BLE|TCP> uses the built-in key (S1). Call <call> for a key
+// of its own...". call is the connection's own setSecurity() unless a library set its own with dashSetS2Hint() (F35)
+void dashS2Warning(bool &warned, const char *connection, const char *call);
+// New in 1.5.0. For a library built on DashioESP that turns S2 on its own way, e.g. "enableS2() before begin()" for
+// DashioCommsESP. The text is kept, not copied: pass a string literal
+void dashSetS2Hint(const char *call);
 
 // New in 1.5.0. Firmware updates from the Dash app: the app pushes new firmware over BLE, TCP or MQTT, or has the
 // device fetch it from the Dash server. Needs DASH_FIRMWARE_DESC at file scope and dashEnableFirmwareUpdates() in
