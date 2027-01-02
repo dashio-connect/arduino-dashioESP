@@ -58,7 +58,7 @@ void setup() {
 }
 ```
 
-<p><code>dashUsePSRAM()</code> puts mbedTLS (the TLS connection's buffers and handshake) and every allocation of 512 bytes or more in PSRAM first, and in internal RAM when PSRAM is full. On an ESP32-S3 with BLE, TCP and MQTT and all the security features, the lowest free internal RAM at the login goes from about 35 KB (PSRAM on) to about 88 KB (PSRAM on and <code>dashUsePSRAM()</code>). It returns <code>false</code> and changes nothing when there's no PSRAM, so a sketch can call it on any ESP32. Things to know:</p>
+<p><code>dashUsePSRAM()</code> puts mbedTLS (the TLS connection's buffers and handshake) and every allocation of 512 bytes or more in PSRAM first, and in internal RAM when PSRAM is full. On an ESP32-S3 with BLE, TCP and MQTT and all the security features, the lowest free internal RAM at the login goes from about 35 KB (PSRAM on) to about 89 KB (PSRAM on and <code>dashUsePSRAM()</code>). It returns <code>false</code> and changes nothing when there's no PSRAM, so a sketch can call it on any ESP32. Things to know:</p>
 
 - Memory taken before the call stays where it is, so call it before anything else.
 - The rest of the sketch's allocations of 512 bytes or more go to PSRAM too. PSRAM is slower than internal RAM, and some buffers must be in internal RAM (for DMA, for example): allocate those with <code>heap_caps_malloc()</code> and <code>MALLOC_CAP_INTERNAL</code> or <code>MALLOC_CAP_DMA</code>.

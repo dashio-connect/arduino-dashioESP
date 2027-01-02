@@ -74,7 +74,7 @@ Requires **Dashio** 1.3.0 or later.
 
 - ESP32: WiFi now tries again every 10 s after a failed connect (for example a router turning down the right password once or twice, *AUTH_FAIL*), where the ESP32 core gives up. Before, the ESP32 stayed off WiFi until the 5 minute restart.
 - New, ESP32: *dashSetS2Hint(call)*, for a library built on DashioESP: the S2 warning then names that library's own call instead of *ble_con.setSecurity()* or *tcp_con.setSecurity()*.
-- New, ESP32 with PSRAM: *dashUsePSRAM()*, called first in *setup()*, puts mbedTLS (the TLS connection to the **dash** server) and allocations of 512 bytes or more in PSRAM, leaving internal RAM for BLE and WiFi. On an ESP32-S3 with BLE, TCP and MQTT and the security features, the lowest free internal RAM at the login goes from about 35 KB to 88 KB. Returns false without PSRAM. Its own file: sketches that don't call it are unchanged. The ESP32 guide's new *PSRAM and Internal RAM* section says when to use it, and to use BLE with one of TCP or MQTT on boards without PSRAM.
+- New, ESP32 with PSRAM: *dashUsePSRAM()*, called first in *setup()*, puts mbedTLS (the TLS connection to the **dash** server) and allocations of 512 bytes or more in PSRAM, leaving internal RAM for BLE and WiFi. On an ESP32-S3 with BLE, TCP and MQTT and the security features, the lowest free internal RAM at the login goes from about 35 KB to 89 KB. Returns false without PSRAM. Its own file: sketches that don't call it are unchanged. The ESP32 guide's new *PSRAM and Internal RAM* section says when to use it, and to use BLE with one of TCP or MQTT on boards without PSRAM.
 
 ### 1.4.1 (11 December 2026)
 

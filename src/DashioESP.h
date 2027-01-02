@@ -99,7 +99,7 @@ void dashSetS2Hint(const char *call);
 // New in 1.5.0. On a board with PSRAM (turned on in Tools > PSRAM): mbedTLS (the TLS connection to the Dash server,
 // its buffers and handshake, about 40 KB at the login) and every allocation of 512 bytes or more go to PSRAM first,
 // and to internal RAM when PSRAM is full. Internal RAM is what BLE, WiFi and the tasks need, and what runs out first:
-// on an ESP32-S3 with BLE, TCP and MQTT it raises the lowest free internal RAM at the login from about 35 KB to 88 KB.
+// on an ESP32-S3 with BLE, TCP and MQTT it raises the lowest free internal RAM at the login from about 35 KB to 89 KB.
 // Call first in setup(), before anything starts: memory taken before the call stays where it is. Returns false, and
 // changes nothing, without PSRAM (on the ESP32-C3, C6 and H2, or with PSRAM disabled). The rest of the sketch's
 // allocations of 512 bytes or more go to PSRAM too, so keep buffers that need internal RAM (DMA, for example) on
