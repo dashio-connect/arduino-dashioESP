@@ -44,6 +44,28 @@ You will need to add the **DashioESP** library into your project.  It is include
 <p>The ESP32-S3 builds the examples with the default scheme, though close to its limit: <strong>DashIO_ESP32</strong> uses about 97% of it, and <strong>DashIO_ESP32_Secure</strong> about 99%. The one exception is <strong>DashIO_ESP32_Certificates</strong>, just over the limit (about 3 KB too big), so on the S3 it needs Minimal SPIFFS too. Adding much to a sketch on the S3, device certificates included, needs a bigger app partition, for example Minimal SPIFFS.</p>
 
 
+<h3 id="toc_psram">PSRAM and Internal RAM</h3>
+
+<p>BLE, WiFi and the TLS connection to the <strong>dash</strong> server all need the ESP32's internal RAM, and there isn't much of it. BLE takes about 75 KB, and the TLS login about 40 KB more while it connects. A sketch with BLE, TCP and MQTT, and the security features on, is close to running out: on an ESP32-S3 with device certificates the free internal RAM at the login falls to about 5 KB, and if it runs out the MQTT connection fails with <code>E = -3</code> (with <strong>Core Debug Level</strong> "Info": <code>SSL - Memory allocation failed</code>).</p>
+
+<p><strong>If your board has PSRAM</strong> (many ESP32-S3 boards, and original ESP32 boards with a WROVER module), turn it on in <strong>Tools &gt; PSRAM</strong> (ESP32-S3: <strong>QSPI PSRAM</strong> or <strong>OPI PSRAM</strong>, depending on the module; original ESP32: <strong>Enabled</strong>), and call <code>dashUsePSRAM()</code> first in <code>setup()</code>:</p>
+
+```
+void setup() {
+    dashUsePSRAM(); // First: memory taken before it stays in internal RAM
+    Serial.begin(115200);
+    ...
+}
+```
+
+<p><code>dashUsePSRAM()</code> puts mbedTLS (the TLS connection's buffers and handshake) and every allocation of 512 bytes or more in PSRAM first, and in internal RAM when PSRAM is full. On an ESP32-S3 with BLE, TCP and MQTT and all the security features, the lowest free internal RAM at the login goes from about 35 KB (PSRAM on) to about 88 KB (PSRAM on and <code>dashUsePSRAM()</code>). It returns <code>false</code> and changes nothing when there's no PSRAM, so a sketch can call it on any ESP32. Things to know:</p>
+
+- Memory taken before the call stays where it is, so call it before anything else.
+- The rest of the sketch's allocations of 512 bytes or more go to PSRAM too. PSRAM is slower than internal RAM, and some buffers must be in internal RAM (for DMA, for example): allocate those with <code>heap_caps_malloc()</code> and <code>MALLOC_CAP_INTERNAL</code> or <code>MALLOC_CAP_DMA</code>.
+- BLE, WiFi and the tasks' stacks stay in internal RAM.
+
+<p><strong>If your board has no PSRAM</strong> (the ESP32-C3 and C6, original ESP32 boards with a WROOM module, and ESP32-S3 modules without it), use BLE with one other connection, TCP or MQTT, rather than all three, when the security features are on. BLE is the connection the <strong>Dash</strong> app uses to provision the WiFi and <strong>dash</strong> logins, so keep it. On an ESP32-S3 without PSRAM, BLE and MQTT with all the security features (device certificates included) keep about 7 KB free at the lowest, with the <strong>Dash</strong> app connected over BLE.</p>
+
 <h3 id="toc_boards">Boards</h3>
 
 <p>The ESP32 boards the library supports, and the size of the two largest examples with this release (1 KB = 1024 bytes; the default partition scheme leaves 1280 KB for the sketch):</p>
